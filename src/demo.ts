@@ -1,5 +1,5 @@
 // Fictional demo data (invented titles and people) so the app can be tried without a Letterboxd account.
-import type { DiaryEntry, FilmMeta, Profile } from "../shared/types";
+import type { DiaryEntry, Extras, FilmMeta, Profile } from "../shared/types";
 
 const GENRES = ["Drama", "Thriller", "Comedy", "Science Fiction", "Horror", "Romance", "Animation", "Documentary", "Crime", "Mystery"];
 const DIRECTORS = ["Ilona Varga", "Theo Marsh", "Kenji Arata", "Sofia Brandt", "Marcus Odum", "Lena Kowal", "Paulo Reis", "Agnes Holt"];
@@ -13,7 +13,20 @@ function rng(seed: number) {
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 }
 
-export function demoData(year: number): { profile: Profile; entries: DiaryEntry[]; films: Record<string, FilmMeta> } {
+const REVIEWS = [
+  "I walked in expecting nothing and walked out needing to call my mother.",
+  "Two hours of beautiful people staring out of rain-streaked windows. Loved every minute.",
+  "The plot has more holes than my socks, and I still had a great time.",
+  "Somebody give the cinematographer every award that exists. Then invent new ones.",
+  "Fell asleep twice. Woke up both times to something even weirder.",
+  "This is what happens when a director is allowed to be completely unhinged. More of this, please.",
+  "Perfect film to watch at 2am with snacks you are slightly ashamed of.",
+  "The ending made the whole cinema gasp, and one man shout 'NO WAY'. Same, buddy.",
+  "Overlong, overwrought, overrated. The dog was great though.",
+  "I would die for the side character in the yellow coat.",
+];
+
+export function demoData(year: number): { profile: Profile; entries: DiaryEntry[]; films: Record<string, FilmMeta>; extras: Extras } {
   const r = rng(42);
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
   const films: Record<string, FilmMeta> = {};
@@ -64,5 +77,28 @@ export function demoData(year: number): { profile: Profile; entries: DiaryEntry[
       });
     }
   }
-  return { profile: { username: "demo", displayName: "Demo Viewer", avatar: null }, entries, films };
+  // A few comfort films watched again and again, plus earlier-year history for all-time counts.
+  const comfort = pool.slice(0, 4);
+  comfort.forEach((f, i) => {
+    for (let k = 0; k <= 3 - i; k++)
+      entries.push({ date: `${year}-${String(2 + k * 3).padStart(2, "0")}-1${i}`, slug: f.slug, title: f.title, year: f.year, rating: 4.5, liked: true, rewatch: true, reviewed: false });
+    for (let k = 0; k < 2 + i; k++)
+      entries.push({ date: `${year - 1 - k}-06-0${i + 1}`, slug: f.slug, title: f.title, year: f.year, rating: 4.5, liked: true, rewatch: k > 0, reviewed: false });
+  });
+  const inYear = entries.filter((e) => e.date.startsWith(String(year)));
+  const reviews = inYear
+    .filter((e) => e.reviewed)
+    .slice(0, 40)
+    .map((e, i) => ({ date: e.date, title: e.title, year: e.year, rating: e.rating, text: REVIEWS[i % REVIEWS.length] }));
+  const watchlist = Array.from({ length: 214 }, (_, i) => {
+    const f = pick(pool);
+    const d = new Date(Date.UTC(year - 6, 2, 14) + i * 9.5 * 86400000);
+    return { added: d.toISOString().slice(0, 10), title: f.title, year: f.year };
+  });
+  return {
+    profile: { username: "demo", displayName: "Demo Viewer", avatar: null },
+    entries,
+    films,
+    extras: { reviews, watchlist },
+  };
 }

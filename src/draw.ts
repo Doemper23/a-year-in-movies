@@ -7,6 +7,7 @@ export const H = 1920;
 export const PAD = 90;
 
 export const FONT_DISPLAY = "'Bricolage Grotesque', 'Arial Black', sans-serif";
+export const FONT_SERIF = "'Playfair Display', Georgia, serif";
 export const FONT_BODY = "'Inter', 'Helvetica Neue', Arial, sans-serif";
 
 export const C = {

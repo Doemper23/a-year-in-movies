@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entriesFromCsv, parseCsv } from "../src/data";
+import { cleanReview, entriesFromCsv, parseCsv } from "../src/data";
 import { computeWrapped } from "../src/stats";
 import type { DiaryEntry, FilmMeta } from "../shared/types";
 
@@ -60,6 +60,39 @@ describe("computeWrapped", () => {
     expect(w.unpopular?.watch.slug).toBe("b");
     expect(w.favorites[0].slug).toBe("a");
   });
+  it("finds repeats with all-time counts and the year's top releases", () => {
+    const w2 = computeWrapped(2026, profile, [...entries, e("2024-05-01", "a")], {
+      ...films,
+      a: film("a", { year: 2026 }),
+      b: film("b", { year: 2026 }),
+    });
+    expect(w2.repeats[0]).toMatchObject({ yearViews: 2, totalViews: 3 });
+    expect(w2.repeats[0].watch.slug).toBe("a");
+    expect(w2.yearTop.map((x) => x.slug)).toEqual(["a", "b"]);
+    expect(w2.yearTop[0].rating).toBe(5);
+  });
+  it("estimates minutes when runtimes are mostly unknown", () => {
+    const w3 = computeWrapped(2026, profile, entries, {});
+    expect(w3.minutesEstimated).toBe(true);
+    expect(w3.minutes).toBe(5 * 110);
+  });
+  it("finds the longest break and picks reviews and watchlist pace", () => {
+    expect(w.longestBreak).toEqual({ days: 61, from: "2026-01-07", to: "2026-03-10" });
+    const w4 = computeWrapped(2026, profile, entries, films, {
+      reviews: [
+        { date: "2026-01-05", title: "a", year: 2000, rating: 3, text: "ok" },
+        { date: "2026-01-06", title: "b", year: 2000, rating: 1, text: "A truly spectacular disaster, I laughed for the whole two hours." },
+        { date: "2025-01-06", title: "old", year: 2000, rating: 5, text: "Not this year, should be ignored entirely." },
+      ],
+      watchlist: [
+        { added: "2021-01-01", title: "Old one", year: 1990 },
+        { added: "2025-01-01", title: "New one", year: 2025 },
+      ],
+    });
+    expect(w4.reviewPicks.map((r) => r.title)).toEqual(["b", "a"]);
+    expect(w4.reviewWords).toBe(1 + 11);
+    expect(w4.watchlist).toEqual({ count: 2, oldest: { added: "2021-01-01", title: "Old one", year: 1990 }, yearsToFinish: 2 / 5 });
+  });
   it("throws without entries for the year", () => {
     expect(() => computeWrapped(2024, profile, entries, films)).toThrow("NO_ENTRIES");
   });
@@ -75,10 +108,18 @@ describe("CSV import", () => {
 2026-02-04,Heat,1995,https://boxd.it/def,,,,2026-02-04`;
     const likes = `Date,Name,Year,Letterboxd URI\n2026-02-03,"Paris, Texas",1984,https://boxd.it/zz`;
     const reviews = `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n2026-02-04,Heat,1995,https://boxd.it/q,,,"Great",,2026-02-04`;
-    const { entries } = entriesFromCsv({ diary, likes, reviews });
+    const watchlist = `Date,Name,Year,Letterboxd URI\n2020-03-01,Stalker,1979,https://boxd.it/w`;
+    const profile = `Date Joined,Username,Given Name,Family Name\n2015-01-01,bob,Bob,Smith`;
+    const { entries, extras, username, displayName } = entriesFromCsv({ diary, likes, reviews, watchlist, profile });
     expect(entries).toEqual([
-      { date: "2026-02-01", slug: null, title: "Paris, Texas", year: 1984, rating: 4.5, liked: true, rewatch: true, reviewed: false, uri: "https://boxd.it/abc" },
-      { date: "2026-02-04", slug: null, title: "Heat", year: 1995, rating: null, liked: false, rewatch: false, reviewed: true, uri: "https://boxd.it/def" },
+      { date: "2026-02-01", slug: null, title: "Paris, Texas", year: 1984, rating: 4.5, liked: true, rewatch: true, reviewed: false, uri: "https://boxd.it/abc", tags: [] },
+      { date: "2026-02-04", slug: null, title: "Heat", year: 1995, rating: null, liked: false, rewatch: false, reviewed: true, uri: "https://boxd.it/def", tags: [] },
     ]);
+    expect(extras.reviews).toEqual([{ date: "2026-02-04", title: "Heat", year: 1995, rating: null, text: "Great" }]);
+    expect(extras.watchlist).toEqual([{ added: "2020-03-01", title: "Stalker", year: 1979 }]);
+    expect([username, displayName]).toEqual(["bob", "Bob Smith"]);
+  });
+  it("strips HTML from review text", () => {
+    expect(cleanReview("<p>So <i>good</i>.</p><p>Really &amp; truly<br/>great</p>")).toBe("So good. Really & truly great");
   });
 });

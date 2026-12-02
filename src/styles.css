@@ -52,13 +52,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, .file:focus-wit
 }
 .logo::first-line { color: var(--orange); }
 .tagline { color: var(--muted); font-size: 17px; line-height: 1.45; margin: 0 0 28px; }
-form { display: grid; grid-template-columns: 1fr 110px; gap: 12px; }
+.steps { margin: 0 0 22px; padding: 0 0 0 1.3em; color: var(--cream); font-size: 15px; line-height: 1.5; display: grid; gap: 6px; }
+.steps li::marker { color: var(--orange); font-weight: 800; }
+.steps b { color: var(--orange); font-weight: 700; }
+.pick { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: end; }
 label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 input, select {
   background: var(--ink2); border: 1px solid var(--line); border-radius: 14px;
   padding: 14px 14px; font-size: 17px; color: var(--cream); width: 100%;
 }
-form .primary { grid-column: 1 / -1; }
 .primary {
   background: var(--orange); color: var(--ink); border: 0; border-radius: 999px;
   padding: 16px 22px; font-weight: 800; font-size: 17px;
@@ -79,6 +81,13 @@ form .primary { grid-column: 1 / -1; }
   padding: 18px; color: var(--cream); font-size: 15px; cursor: pointer;
 }
 .file:hover { border-color: var(--orange); }
+.primary-file {
+  border: 0; background: var(--orange); color: var(--ink); font-weight: 800; font-size: 16px;
+  border-radius: 14px; padding: 15px 14px; transition: transform 0.15s ease, filter 0.15s;
+}
+.primary-file:hover { filter: brightness(1.08); }
+.primary-file:active { transform: scale(0.98); }
+#home[aria-busy="true"] .primary-file { opacity: 0.5; pointer-events: none; }
 .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .hint { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 10px 0 18px; }
 #demo { width: 100%; }

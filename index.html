@@ -9,7 +9,7 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23ff7a1a'/><text x='50' y='70' font-size='60' text-anchor='middle' font-family='Arial Black' fill='%230d0e12'>Y</text></svg>" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@1,700;1,900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -20,19 +20,19 @@
         </div>
         <h1 class="logo">A Year<br />in Movies</h1>
         <p class="tagline" data-t="tagline"></p>
-        <form id="form" autocomplete="off">
-          <label><span data-t="username"></span>
-            <input id="user" name="user" required pattern="[A-Za-z0-9_]{1,30}" placeholder="letterboxd-nick" spellcheck="false" autocapitalize="off" />
-          </label>
+        <ol class="steps">
+          <li data-t="step1"></li>
+          <li data-t="step2"></li>
+          <li data-t="step3"></li>
+        </ol>
+        <div class="pick">
           <label class="year"><span data-t="year"></span><select id="year"></select></label>
-          <button type="submit" class="primary" data-t="go"></button>
-        </form>
-        <div class="or"><span data-t="or"></span></div>
-        <label class="file">
-          <input id="file" type="file" accept=".zip,.csv,application/zip,text/csv" />
-          <span data-t="csv"></span>
-        </label>
-        <p class="hint" data-t="csvHint"></p>
+          <label class="file primary-file">
+            <input id="file" type="file" accept=".zip,.csv,application/zip,text/csv" />
+            <span data-t="csv"></span>
+          </label>
+        </div>
+        <p class="hint" data-t="privacy"></p>
         <button id="demo" class="ghost" data-t="demo"></button>
         <p id="status" class="status" role="status" aria-live="polite"></p>
         <footer data-t="unofficial"></footer>
@@ -55,6 +55,7 @@
         <button id="zip" data-t="exportZip"></button>
         <button id="video" class="primary" data-t="exportVideo"></button>
         <button id="share" data-t="share" hidden></button>
+        <button id="shuffle" data-t="shuffle" hidden></button>
         <p id="exportStatus" class="status" aria-live="polite"></p>
         <p id="warn" class="warn"></p>
       </aside>

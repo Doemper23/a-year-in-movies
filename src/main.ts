@@ -1,5 +1,5 @@
-import { FONT_BODY, FONT_DISPLAY, posterUrl, preload } from "./draw";
-import { LoadError, enrichCsv, loadProfile, entriesFromCsv, loadFromLetterboxd, readExportFile, type Loaded, type Progress } from "./data";
+import { FONT_BODY, FONT_DISPLAY, FONT_SERIF, posterUrl, preload } from "./draw";
+import { LoadError, enrichCsv, entriesFromCsv, loadProfile, readExportFile, type Loaded, type Progress } from "./data";
 import { demoData } from "./demo";
 import { allPngsZip, canEncodeMp4, download, exportMp4, exportRecorder, slidePng } from "./export";
 import { lang, setLang, t } from "./i18n";
@@ -12,8 +12,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const home = $("home");
 const story = $("story");
 const status = $("status");
-const form = $<HTMLFormElement>("form");
-const userInput = $<HTMLInputElement>("user");
 const yearSel = $<HTMLSelectElement>("year");
 
 let player: Player | null = null;
@@ -26,7 +24,8 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll<HTMLElement>("[data-t]").forEach((el) => {
     const v = (t as any)[el.dataset.t!];
-    if (typeof v === "string") el.textContent = v;
+    // Dictionary strings are our own; <b> is the only markup they use.
+    if (typeof v === "string") el.innerHTML = v;
   });
   document.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
 }
@@ -71,14 +70,16 @@ async function run(load: () => Promise<Loaded>, year: number) {
   if (busy) return;
   busy = true;
   document.querySelectorAll<HTMLButtonElement>("#home button").forEach((b) => (b.disabled = true));
+  home.setAttribute("aria-busy", "true");
   try {
     const data = await load();
-    const w = computeWrapped(year, data.profile, data.entries, data.films);
+    const w = computeWrapped(year, data.profile, data.entries, data.films, data.extras);
     setStatus(t.loadingPosters);
     await Promise.all([
       document.fonts.load(`800 100px ${FONT_DISPLAY}`),
       document.fonts.load(`500 40px ${FONT_BODY}`),
       document.fonts.load(`800 40px ${FONT_BODY}`),
+      document.fonts.load(`italic 900 80px ${FONT_SERIF}`),
     ]).catch(() => {});
     await preload([w.profile.avatar, ...w.watches.map(posterUrl)].slice(0, 400));
     setStatus("");
@@ -90,19 +91,10 @@ async function run(load: () => Promise<Loaded>, year: number) {
     setStatus(errorText(e, year), true);
   } finally {
     busy = false;
+    home.removeAttribute("aria-busy");
     document.querySelectorAll<HTMLButtonElement>("#home button").forEach((b) => (b.disabled = false));
   }
 }
-
-form.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const user = userInput.value.trim().replace(/^@/, "").replace(/^https?:\/\/letterboxd\.com\//, "").replace(/\/.*$/, "");
-  const year = Number(yearSel.value);
-  try {
-    localStorage.setItem("aym-user", user);
-  } catch {}
-  run(() => loadFromLetterboxd(user, year, progress), year);
-});
 
 $<HTMLInputElement>("file").addEventListener("change", async (e) => {
   const file = (e.target as HTMLInputElement).files?.[0];
@@ -110,14 +102,15 @@ $<HTMLInputElement>("file").addEventListener("change", async (e) => {
   const year = Number(yearSel.value);
   run(async () => {
     const bundle = await readExportFile(file);
-    const { entries, username } = entriesFromCsv(bundle);
-    if (!entries.some((x) => x.date.startsWith(String(year)))) throw new LoadError("noEntries");
+    const { entries, username, displayName, extras } = entriesFromCsv(bundle);
     const inYear = entries.filter((x) => x.date.startsWith(String(year)));
+    if (!inYear.length) throw new LoadError("noEntries");
     const films = await enrichCsv(inYear, progress).catch(() => ({}));
-    const name = username ?? (userInput.value.trim() || "letterboxd");
-    let profile = { username: name, displayName: name, avatar: null as string | null };
+    const name = username ?? "letterboxd";
+    let profile = { username: name, displayName: displayName ?? name, avatar: null as string | null };
     if (username) profile = (await loadProfile(username)) ?? profile;
-    return { profile, entries: inYear, films };
+    // All entries go in: rewatch stats count views across every year of the diary.
+    return { profile, entries, films, extras };
   }, year);
   (e.target as HTMLInputElement).value = "";
 });
@@ -137,7 +130,11 @@ function show(w: Wrapped) {
   home.hidden = true;
   story.hidden = false;
   player = new Player($<HTMLCanvasElement>("canvas"), $("bars"), slides);
-  player.onChange = () => ($("pause").textContent = player!.paused ? "▶" : "❚❚");
+  player.onChange = (i) => {
+    $("pause").textContent = player!.paused ? "▶" : "❚❚";
+    $("shuffle").hidden = !slides[i].shuffle;
+  };
+  player.onChange(0);
   warn.textContent = w.metaCoverage < 0.8 ? t.partialMeta(Math.round(w.metaCoverage * 100)) : "";
   $("share").hidden = !("canShare" in navigator);
   if (import.meta.env.DEV) (window as any).__aym = { slides, wrapped: w };
@@ -156,6 +153,11 @@ window.addEventListener("popstate", () => {
 });
 
 $("prev").addEventListener("click", () => player?.prev());
+$("shuffle").addEventListener("click", () => {
+  if (!player) return;
+  slides[player.index].shuffle?.();
+  player.go(player.index); // replay the slide with the new pick
+});
 $("next").addEventListener("click", () => player?.next());
 $("pause").addEventListener("click", () => player?.toggle());
 
@@ -224,14 +226,8 @@ $("share").addEventListener("click", () =>
 
 // ---------- boot ----------
 applyLang();
-try {
-  userInput.value = localStorage.getItem("aym-user") ?? "";
-} catch {}
-const m = location.hash.match(/^#([A-Za-z0-9_]{1,30})\/(\d{4})$/);
-if (m) {
-  userInput.value = m[1];
-  yearSel.value = m[2];
+if (location.hash.match(/^#demo\/(\d{4})$/)) {
+  yearSel.value = location.hash.slice(6);
   history.replaceState(null, "", location.pathname);
-  if (m[1] === "demo") $("demo").click();
-  else form.requestSubmit();
+  $("demo").click();
 }

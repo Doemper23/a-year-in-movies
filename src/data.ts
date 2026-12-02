@@ -1,5 +1,5 @@
-import { parseDiaryPage, parseFilmPage, parseProfile } from "../shared/parse";
-import type { DiaryEntry, FilmMeta, Profile } from "../shared/types";
+import { parseFilmPage, parseProfile } from "../shared/parse";
+import type { DiaryEntry, Extras, FilmMeta, Profile, ReviewItem, WatchlistItem } from "../shared/types";
 
 export type Progress = (msg: { kind: "profile" } | { kind: "diary"; n: number; page: number } | { kind: "films" | "resolve"; done: number; total: number }) => void;
 
@@ -95,6 +95,7 @@ export interface Loaded {
   profile: Profile;
   entries: DiaryEntry[];
   films: Record<string, FilmMeta | null>;
+  extras?: Extras;
 }
 
 export async function loadProfile(user: string): Promise<Profile | null> {
@@ -103,30 +104,6 @@ export async function loadProfile(user: string): Promise<Profile | null> {
   } catch {
     return null;
   }
-}
-
-export async function loadFromLetterboxd(user: string, year: number, onProgress: Progress): Promise<Loaded> {
-  onProgress({ kind: "profile" });
-  const profile = parseProfile(await lbHtml(`/${user}/`), user);
-  if (!profile) throw new LoadError("notFound");
-  const entries: DiaryEntry[] = [];
-  for (let page = 1; page <= 60; page++) {
-    onProgress({ kind: "diary", n: entries.length, page });
-    let html: string;
-    try {
-      html = await lbHtml(`/${user}/films/diary/for/${year}/${page > 1 ? `page/${page}/` : ""}`);
-    } catch (e) {
-      if (e instanceof LoadError && e.code === "notFound") break; // no diary for that year
-      throw e;
-    }
-    const data = parseDiaryPage(html);
-    entries.push(...data.entries);
-    if (!data.hasMore || !data.entries.length) break;
-  }
-  if (!entries.some((e) => e.date.startsWith(String(year)))) throw new LoadError("noEntries");
-  const slugs = entries.map((e) => e.slug).filter((s): s is string => !!s);
-  const films = await fetchFilms(slugs, onProgress);
-  return { profile, entries, films };
 }
 
 // ---------------- CSV export import ----------------
@@ -172,14 +149,35 @@ export interface CsvBundle {
   likes?: string;
   reviews?: string;
   profile?: string;
+  watchlist?: string;
 }
 
-export function entriesFromCsv(b: CsvBundle): { entries: DiaryEntry[]; username: string | null } {
+/** Letterboxd review text may carry simple HTML (<i>, <br>, links); keep plain text. */
+export function cleanReview(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/p>\s*<p>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function entriesFromCsv(b: CsvBundle): {
+  entries: DiaryEntry[];
+  username: string | null;
+  displayName: string | null;
+  extras: Extras;
+} {
   const key = (name: string, year: string) => `${name.toLowerCase()}|${year}`;
   const liked = new Set((b.likes ? parseCsv(b.likes) : []).map((r) => key(r.Name, r.Year)));
-  const reviewed = new Set(
-    (b.reviews ? parseCsv(b.reviews) : []).map((r) => `${key(r.Name, r.Year)}|${r["Watched Date"] || r.Date}`),
-  );
+  const reviewRows = b.reviews ? parseCsv(b.reviews) : [];
+  const reviewed = new Set(reviewRows.map((r) => `${key(r.Name, r.Year)}|${r["Watched Date"] || r.Date}`));
   const entries = parseCsv(b.diary)
     .filter((r) => r.Name && (r["Watched Date"] || r.Date))
     .map<DiaryEntry>((r) => {
@@ -195,10 +193,29 @@ export function entriesFromCsv(b: CsvBundle): { entries: DiaryEntry[]; username:
         rewatch: /^yes$/i.test(r.Rewatch ?? ""),
         reviewed: reviewed.has(`${key(r.Name, r.Year)}|${date}`),
         uri: r["Letterboxd URI"] || null,
+        tags: (r.Tags ?? "").split(",").map((t) => t.trim()).filter(Boolean),
       };
     });
-  const username = b.profile ? parseCsv(b.profile)[0]?.Username ?? null : null;
-  return { entries, username };
+  const reviews: ReviewItem[] = reviewRows
+    .map((r) => ({
+      date: (r["Watched Date"] || r.Date || "").slice(0, 10),
+      title: r.Name,
+      year: Number(r.Year) || null,
+      rating: Number(r.Rating) > 0 ? Number(r.Rating) : null,
+      text: cleanReview(r.Review ?? ""),
+    }))
+    .filter((r) => r.text && r.date);
+  const watchlist: WatchlistItem[] = (b.watchlist ? parseCsv(b.watchlist) : [])
+    .filter((r) => r.Name)
+    .map((r) => ({ added: (r.Date ?? "").slice(0, 10), title: r.Name, year: Number(r.Year) || null }));
+  const prof = b.profile ? parseCsv(b.profile)[0] : undefined;
+  const displayName = [prof?.["Given Name"], prof?.["Family Name"]].filter(Boolean).join(" ") || null;
+  return {
+    entries,
+    username: prof?.Username || null,
+    displayName,
+    extras: { reviews, watchlist: b.watchlist ? watchlist : null },
+  };
 }
 
 export async function readExportFile(file: File): Promise<CsvBundle> {
@@ -218,6 +235,7 @@ export async function readExportFile(file: File): Promise<CsvBundle> {
       likes: likesFile ? await likesFile.async("string") : undefined,
       reviews: await get("reviews.csv"),
       profile: await get("profile.csv"),
+      watchlist: await get("watchlist.csv"),
     };
   }
   return { diary: await file.text() };

@@ -16,6 +16,31 @@ export interface DiaryEntry {
   runtime?: number | null;
   /** boxd.it link from a CSV export, used to resolve the slug. */
   uri?: string | null;
+  tags?: string[];
+}
+
+/** A written review from reviews.csv. */
+export interface ReviewItem {
+  /** Watched date (or review date when the watch date is missing). */
+  date: string;
+  title: string;
+  year: number | null;
+  rating: number | null;
+  text: string;
+}
+
+export interface WatchlistItem {
+  /** Date the film was added. */
+  added: string;
+  title: string;
+  year: number | null;
+}
+
+/** Data only the export has. */
+export interface Extras {
+  reviews: ReviewItem[];
+  /** null when watchlist.csv was not in the upload. */
+  watchlist: WatchlistItem[] | null;
 }
 
 /** Details scraped from a film's Letterboxd page. */

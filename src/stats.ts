@@ -1,4 +1,4 @@
-import type { DiaryEntry, FilmMeta, Profile } from "../shared/types";
+import type { DiaryEntry, Extras, FilmMeta, Profile, ReviewItem, WatchlistItem } from "../shared/types";
 
 export interface Watch extends DiaryEntry {
   film: FilmMeta | null;
@@ -22,6 +22,17 @@ export type PersonaKey =
   | "loyal"
   | "omnivore";
 
+export interface Repeat {
+  watch: Watch;
+  /** Diary entries for this film in the wrapped year. */
+  yearViews: number;
+  /** Diary entries for this film across the whole export. */
+  totalViews: number;
+}
+
+/** Assumed runtime when film details are missing (a typical feature runs ~1h50). */
+export const AVG_RUNTIME = 110;
+
 export interface Wrapped {
   year: number;
   profile: Profile;
@@ -29,6 +40,8 @@ export interface Wrapped {
   count: number;
   unique: number;
   minutes: number;
+  /** True when minutes are estimated from AVG_RUNTIME because runtimes are mostly unknown. */
+  minutesEstimated: boolean;
   /** Share of watches with a known runtime (0–1). */
   runtimeCoverage: number;
   metaCoverage: number;
@@ -38,6 +51,15 @@ export interface Wrapped {
   busiestWeekday: number;
   streak: { days: number; start: string; end: string };
   marathon: { date: string; count: number; watches: Watch[] };
+  /** Longest run of days without a film, between two watch days. */
+  longestBreak: { days: number; from: string; to: string } | null;
+  repeats: Repeat[];
+  /** Best-rated films released in the wrapped year (max 10). */
+  yearTop: Watch[];
+  /** Reviews written for films watched in the year, best billboard candidates first. */
+  reviewPicks: ReviewItem[];
+  reviewWords: number;
+  watchlist: { count: number; oldest: WatchlistItem | null; yearsToFinish: number } | null;
   first: Watch;
   last: Watch;
   genres: Ranked[];
@@ -96,11 +118,24 @@ function argmax(xs: number[]): number {
   return xs.reduce((best, x, i) => (x > xs[best] ? i : best), 0);
 }
 
+const filmKey = (e: DiaryEntry) => e.slug ?? `${e.title.toLowerCase()}|${e.year}`;
+
+/** Billboard-worthiness: short enough to read at a glance, strong opinion preferred. */
+function reviewScore(r: ReviewItem): number {
+  const len = r.text.length;
+  let s = len >= 50 && len <= 220 ? 3 : len <= 360 ? 1 : -2;
+  if (len < 25) s -= 2;
+  if (r.rating === 5 || (r.rating != null && r.rating <= 1.5)) s += 2;
+  else if (r.rating === 4.5 || r.rating === 2) s += 1;
+  return s;
+}
+
 export function computeWrapped(
   year: number,
   profile: Profile,
   entries: DiaryEntry[],
   films: Record<string, FilmMeta | null>,
+  extras?: Extras,
 ): Wrapped {
   const watches: Watch[] = entries
     .filter((e) => e.date.startsWith(String(year)))
@@ -118,6 +153,10 @@ export function computeWrapped(
       withRuntime++;
     }
   }
+
+  const runtimeCoverage = withRuntime / watches.length;
+  const minutesEstimated = runtimeCoverage < 0.5;
+  if (minutesEstimated) minutes = watches.length * AVG_RUNTIME;
 
   const months = Array(12).fill(0);
   const weekdays = Array(7).fill(0);
@@ -143,6 +182,12 @@ export function computeWrapped(
       runStart = days[i];
     }
     if (runLen > streak.days) streak = { days: runLen, start: runStart, end: days[i] };
+  }
+
+  let longestBreak: Wrapped["longestBreak"] = null;
+  for (let i = 1; i < days.length; i++) {
+    const gap = (Date.parse(days[i]) - Date.parse(days[i - 1])) / DAY - 1;
+    if (gap > 0 && (!longestBreak || gap > longestBreak.days)) longestBreak = { days: gap, from: days[i - 1], to: days[i] };
   }
 
   let marathon = { date: days[0], count: 0, watches: [] as Watch[] };
@@ -200,6 +245,44 @@ export function computeWrapped(
   const languages = rank(withMeta, (w) => w.film!.languages.slice(0, 1), 50);
 
   const rewatches = watches.filter((w) => w.rewatch).length;
+
+  // Films seen more than once this year, or rewatched; with all-time counts from the whole diary.
+  const totalViews = new Map<string, number>();
+  for (const e of entries) totalViews.set(filmKey(e), (totalViews.get(filmKey(e)) ?? 0) + 1);
+  const yearGroups = new Map<string, Watch[]>();
+  for (const w of watches) {
+    if (!yearGroups.has(filmKey(w))) yearGroups.set(filmKey(w), []);
+    yearGroups.get(filmKey(w))!.push(w);
+  }
+  const repeats: Repeat[] = [...yearGroups.entries()]
+    .filter(([, ws]) => ws.length >= 2 || ws.some((w) => w.rewatch))
+    .map(([k, ws]) => ({ watch: ws[ws.length - 1], yearViews: ws.length, totalViews: Math.max(totalViews.get(k) ?? 0, ws.length + (ws[0].rewatch ? 1 : 0)) }))
+    .sort((a, b) => b.yearViews - a.yearViews || b.totalViews - a.totalViews || (b.watch.rating ?? 0) - (a.watch.rating ?? 0))
+    .slice(0, 5);
+
+  // This year's releases, your ranking.
+  const yearTop = [...yearGroups.values()]
+    .map((ws) => ws.reduce((best, w) => ((w.rating ?? -1) > (best.rating ?? -1) ? w : best)))
+    .filter((w) => (w.film?.year ?? w.year) === year && w.rating != null)
+    .sort(
+      (a, b) =>
+        b.rating! - a.rating! ||
+        Number(b.liked) - Number(a.liked) ||
+        (yearGroups.get(filmKey(b))!.length - yearGroups.get(filmKey(a))!.length) ||
+        a.date.localeCompare(b.date),
+    )
+    .slice(0, 10);
+
+  const yearReviews = (extras?.reviews ?? []).filter((r) => r.date.startsWith(String(year)));
+  const reviewPicks = [...yearReviews].sort((a, b) => reviewScore(b) - reviewScore(a) || b.text.length - a.text.length);
+  const reviewWords = yearReviews.reduce((n, r) => n + r.text.split(/\s+/).filter(Boolean).length, 0);
+
+  let watchlist: Wrapped["watchlist"] = null;
+  if (extras?.watchlist) {
+    const wl = extras.watchlist;
+    const oldest = wl.filter((x) => x.added).sort((a, b) => a.added.localeCompare(b.added))[0] ?? null;
+    watchlist = { count: wl.length, oldest, yearsToFinish: wl.length / watches.length };
+  }
   const ws = {
     count: watches.length,
     median: (() => {
@@ -229,7 +312,8 @@ export function computeWrapped(
     count: watches.length,
     unique: dedupeFilms(watches).length,
     minutes,
-    runtimeCoverage: withRuntime / watches.length,
+    minutesEstimated,
+    runtimeCoverage,
     metaCoverage: withMeta.length / watches.length,
     months,
     weekdays,
@@ -237,6 +321,12 @@ export function computeWrapped(
     busiestWeekday: argmax(weekdays),
     streak,
     marathon,
+    longestBreak,
+    repeats,
+    yearTop,
+    reviewPicks,
+    reviewWords,
+    watchlist,
     first: watches[0],
     last: watches[watches.length - 1],
     genres,
@@ -257,7 +347,7 @@ export function computeWrapped(
     hiddenGem,
     liked: watches.filter((w) => w.liked).length,
     rewatches,
-    reviews: watches.filter((w) => w.reviewed).length,
+    reviews: Math.max(watches.filter((w) => w.reviewed).length, yearReviews.length),
     persona,
   };
 }
