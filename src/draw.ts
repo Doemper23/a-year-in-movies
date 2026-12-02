@@ -182,7 +182,7 @@ export function stars(ctx: Ctx, rating: number, x: number, y: number, size: numb
 const cache = new Map<string, HTMLImageElement | null>();
 
 export function proxied(url: string): string {
-  return `/api/img?u=${encodeURIComponent(url)}`;
+  return `/api/lb?img=${encodeURIComponent(url)}`;
 }
 
 /** Load images up front; failures are remembered as null and drawn as placeholders. */

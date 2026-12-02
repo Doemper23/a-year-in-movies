@@ -8,19 +8,24 @@ and export it as PNG, a ZIP of every slide, or a 1080×1920 MP4 video.
 
 ## How it works
 
-Letterboxd has no public API, so the app reads public pages on the server (Netlify Functions) and does all the maths in the browser.
+Letterboxd has no public API, and it blocks requests from AWS Lambda (where regular Netlify Functions run).
+So the app uses a thin **Netlify Edge Function** (`netlify/edge-functions/lb.ts`, Deno, on Netlify's edge network).
+The edge function only passes pages through; the **browser parses the HTML** (`shared/parse.ts`) and computes the stats.
 
-| Endpoint | Source | What it returns |
+`/api/lb` accepts only these request shapes:
+
+| Query | Upstream | Used for |
 |---|---|---|
-| `/api/profile?user=` | `letterboxd.com/{user}/` | display name, avatar |
-| `/api/diary?user=&year=&page=` | `letterboxd.com/{user}/films/diary/for/{year}/page/{n}/` | 50 diary entries per call: date, film, rating, like, rewatch, review |
-| `/api/films?slugs=a,b,…` (≤12) | `letterboxd.com/film/{slug}/` | runtime, genres, director, cast, country, language, poster, community average |
-| `/api/resolve?uris=` | `boxd.it/…` redirects | film slugs for CSV imports |
-| `/api/img?u=` | `*.ltrbxd.com` | same-origin poster proxy, so the canvas stays exportable |
+| `?p=/{user}/` | profile page | display name, avatar |
+| `?p=/{user}/films/diary/for/{year}/page/{n}/` | diary (50 entries per page) | date, film, rating, like, rewatch, review |
+| `?p=/film/{slug}/` | film page | runtime, genres, director, cast, country, language, poster, community average |
+| `?boxd={code}` | `boxd.it` redirect | film slugs for CSV imports |
+| `?img={url}` | `*.ltrbxd.com` | same-origin posters, so the canvas stays exportable |
 
-Responses are cached on Netlify's CDN for up to 30 days for film data. Film metadata is also cached in `localStorage`.
+Responses are cached on Netlify's CDN (film pages and images for 30 days, a past year's diary for a day).
+Film data is also cached in the browser's `localStorage`.
 
-**Fallback:** if Letterboxd blocks the server or the profile is private, upload the export instead
+**Fallback:** if Letterboxd blocks the request or the profile is private, upload the export instead
 (Letterboxd → Settings → Data → Export your data, `.zip` or `diary.csv`).
 
 ### Stats on the slides
@@ -38,9 +43,10 @@ Each slide is a pure function `draw(ctx, t)` on a 1080×1920 canvas. Playback an
 
 ```bash
 npm install
-npx netlify dev     # frontend + functions at http://localhost:8888
-npm run dev         # frontend only (the demo works, /api does not)
-npm test            # parser, statistics, CSV and function tests
+npx netlify dev     # frontend + edge function at http://localhost:8888
+npm run dev         # frontend only (the demo works, /api/lb does not)
+npm test            # parser, statistics and CSV tests
+npm run test:edge   # edge function tests (needs Deno)
 npm run build
 ```
 
@@ -48,5 +54,5 @@ Deploy: connect the repo to Netlify. `netlify.toml` already holds the build sett
 
 ## Known limits
 - Only **diary** entries count. Films marked as watched without a date are not in the diary.
-- Letterboxd sometimes blocks data-centre IPs (Cloudflare). If that happens, use the CSV import.
+- Letterboxd blocks many data-centre IPs (Cloudflare). It blocks AWS Lambda; whether it lets Netlify's edge through can change. If it is blocked, use the CSV import.
 - The HTML parsers (`shared/parse.ts`) follow the current Letterboxd markup, so a site redesign can break them.

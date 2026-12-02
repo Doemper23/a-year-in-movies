@@ -1,4 +1,5 @@
-import type { DiaryEntry, DiaryPage, FilmMeta, Profile } from "../shared/types";
+import { parseDiaryPage, parseFilmPage, parseProfile } from "../shared/parse";
+import type { DiaryEntry, FilmMeta, Profile } from "../shared/types";
 
 export type Progress = (msg: { kind: "profile" } | { kind: "diary"; n: number; page: number } | { kind: "films" | "resolve"; done: number; total: number }) => void;
 
@@ -8,18 +9,18 @@ export class LoadError extends Error {
   }
 }
 
-async function api<T>(path: string): Promise<T> {
+/** Fetch a Letterboxd page through the edge pass-through; the HTML is parsed here in the browser. */
+async function lbHtml(path: string): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(path);
+    res = await fetch(`/api/lb?p=${encodeURIComponent(path)}`);
   } catch (e) {
     throw new LoadError("generic", (e as Error).message);
   }
-  const body = await res.json().catch(() => ({}));
   if (res.status === 404) throw new LoadError("notFound");
-  if (res.status === 502) throw new LoadError("blocked", body.error);
-  if (!res.ok) throw new LoadError("generic", body.error ?? `HTTP ${res.status}`);
-  return body as T;
+  if (res.status === 502) throw new LoadError("blocked", (await res.json().catch(() => ({}))).error);
+  if (!res.ok) throw new LoadError("generic", `HTTP ${res.status}`);
+  return res.text();
 }
 
 // ---- film metadata cache (per browser, optional) ----
@@ -53,11 +54,6 @@ async function parallel<T>(jobs: (() => Promise<T>)[], n: number): Promise<T[]> 
   return out;
 }
 
-function chunks<T>(xs: T[], n: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
-  return out;
-}
 
 export async function fetchFilms(slugs: string[], onProgress: Progress): Promise<Record<string, FilmMeta | null>> {
   const cache = readCache();
@@ -69,29 +65,27 @@ export async function fetchFilms(slugs: string[], onProgress: Progress): Promise
   const total = todo.length;
   let done = 0;
   onProgress({ kind: "films", done, total });
-  let blockedStreak = 0;
+  let failStreak = 0;
   await parallel(
-    chunks(todo.sort(), 12).map((group) => async () => {
-      if (blockedStreak >= 3) {
-        group.forEach((s) => (result[s] = null));
-        return;
-      }
-      try {
-        const { films } = await api<{ films: Record<string, FilmMeta | null> }>(`/api/films?slugs=${group.join(",")}`);
-        const ok = Object.values(films).some(Boolean);
-        blockedStreak = ok ? 0 : blockedStreak + 1;
-        for (const s of group) {
-          result[s] = films[s] ?? null;
-          if (films[s]) cache[s] = films[s]!;
+    todo.map((slug) => async () => {
+      // Stop hammering once Letterboxd is clearly refusing; the stats degrade gracefully.
+      if (failStreak >= 5) {
+        result[slug] = null;
+      } else {
+        try {
+          const film = parseFilmPage(await lbHtml(`/film/${slug}/`), slug);
+          result[slug] = film;
+          if (film) cache[slug] = film;
+          failStreak = 0;
+        } catch (e) {
+          result[slug] = null;
+          if (e instanceof LoadError && e.code === "blocked") failStreak++;
         }
-      } catch {
-        blockedStreak++;
-        group.forEach((s) => (result[s] = null));
       }
-      done += group.length;
-      onProgress({ kind: "films", done, total });
+      done++;
+      if (done % 3 === 0 || done === total) onProgress({ kind: "films", done, total });
     }),
-    3,
+    6,
   );
   writeCache(cache);
   return result;
@@ -103,13 +97,29 @@ export interface Loaded {
   films: Record<string, FilmMeta | null>;
 }
 
+export async function loadProfile(user: string): Promise<Profile | null> {
+  try {
+    return parseProfile(await lbHtml(`/${user}/`), user);
+  } catch {
+    return null;
+  }
+}
+
 export async function loadFromLetterboxd(user: string, year: number, onProgress: Progress): Promise<Loaded> {
   onProgress({ kind: "profile" });
-  const profile = await api<Profile>(`/api/profile?user=${encodeURIComponent(user)}`);
+  const profile = parseProfile(await lbHtml(`/${user}/`), user);
+  if (!profile) throw new LoadError("notFound");
   const entries: DiaryEntry[] = [];
   for (let page = 1; page <= 60; page++) {
     onProgress({ kind: "diary", n: entries.length, page });
-    const data = await api<DiaryPage>(`/api/diary?user=${encodeURIComponent(user)}&year=${year}&page=${page}`);
+    let html: string;
+    try {
+      html = await lbHtml(`/${user}/films/diary/for/${year}/${page > 1 ? `page/${page}/` : ""}`);
+    } catch (e) {
+      if (e instanceof LoadError && e.code === "notFound") break; // no diary for that year
+      throw e;
+    }
+    const data = parseDiaryPage(html);
     entries.push(...data.entries);
     if (!data.hasMore || !data.entries.length) break;
   }
@@ -220,19 +230,22 @@ export async function enrichCsv(entries: DiaryEntry[], onProgress: Progress): Pr
   let done = 0;
   let failures = 0;
   await parallel(
-    chunks(uris, 20).map((group) => async () => {
-      if (failures >= 3) return;
+    uris.map((uri) => async () => {
+      if (failures >= 5) return;
       try {
-        const { slugs } = await api<{ slugs: Record<string, string | null> }>(`/api/resolve?uris=${group.join(",")}`);
-        Object.assign(map, slugs);
-        if (!Object.values(slugs).some(Boolean)) failures++;
+        const code = uri.replace("https://boxd.it/", "");
+        const res = await fetch(`/api/lb?boxd=${encodeURIComponent(code)}`);
+        const { location } = res.ok ? await res.json() : { location: null };
+        map[uri] = (location as string | null)?.match(/\/film\/([^/]+)\//)?.[1] ?? null;
+        if (!map[uri]) failures++;
+        else failures = 0;
       } catch {
         failures++;
       }
-      done += group.length;
-      onProgress({ kind: "resolve", done, total: uris.length });
+      done++;
+      if (done % 5 === 0 || done === uris.length) onProgress({ kind: "resolve", done, total: uris.length });
     }),
-    3,
+    6,
   );
   for (const e of entries) if (e.uri && map[e.uri]) e.slug = map[e.uri];
   const slugs = entries.map((e) => e.slug).filter((s): s is string => !!s);

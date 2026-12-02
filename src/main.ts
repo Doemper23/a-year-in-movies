@@ -1,5 +1,5 @@
 import { FONT_BODY, FONT_DISPLAY, posterUrl, preload } from "./draw";
-import { LoadError, enrichCsv, entriesFromCsv, loadFromLetterboxd, readExportFile, type Loaded, type Progress } from "./data";
+import { LoadError, enrichCsv, loadProfile, entriesFromCsv, loadFromLetterboxd, readExportFile, type Loaded, type Progress } from "./data";
 import { demoData } from "./demo";
 import { allPngsZip, canEncodeMp4, download, exportMp4, exportRecorder, slidePng } from "./export";
 import { lang, setLang, t } from "./i18n";
@@ -116,12 +116,7 @@ $<HTMLInputElement>("file").addEventListener("change", async (e) => {
     const films = await enrichCsv(inYear, progress).catch(() => ({}));
     const name = username ?? (userInput.value.trim() || "letterboxd");
     let profile = { username: name, displayName: name, avatar: null as string | null };
-    if (username) {
-      try {
-        const r = await fetch(`/api/profile?user=${encodeURIComponent(username)}`);
-        if (r.ok) profile = await r.json();
-      } catch {}
-    }
+    if (username) profile = (await loadProfile(username)) ?? profile;
     return { profile, entries: inYear, films };
   }, year);
   (e.target as HTMLInputElement).value = "";

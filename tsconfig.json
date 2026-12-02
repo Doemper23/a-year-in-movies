@@ -11,5 +11,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "shared", "netlify/functions", "test"]
+  "include": ["src", "shared", "netlify", "test"],
+  "exclude": ["test/edge.test.ts"]
 }
