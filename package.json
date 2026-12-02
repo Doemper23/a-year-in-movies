@@ -1,0 +1,24 @@
+{
+  "name": "a-year-in-movies",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "mp4-muxer": "^5.2.1",
+    "node-html-parser": "^6.1.13"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^3.1.10",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  }
+}
