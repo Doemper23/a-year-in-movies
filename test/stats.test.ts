@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanReview, entriesFromCsv, parseCsv } from "../src/data";
-import { computeWrapped } from "../src/stats";
+import { computeWrapped, isSeriesLike } from "../src/stats";
 import type { DiaryEntry, FilmMeta } from "../shared/types";
 
 const film = (slug: string, o: Partial<FilmMeta> = {}): FilmMeta => ({
@@ -157,8 +157,12 @@ describe("round 6 rules", () => {
   };
   const w = computeWrapped(2026, profile, entries, films);
 
-  it("keeps short specials out of the top 10", () => {
+  it("keeps series and specials out of every stat", () => {
     expect(w.yearTop.map((x) => x.slug)).toEqual(["feat"]);
+    expect(w.watches.some((x) => x.slug === "special")).toBe(false);
+    expect(isSeriesLike(e("2026-01-01", "x", { title: "Show: Season 2" }), null)).toBe(true);
+    expect(isSeriesLike(e("2026-01-01", "x"), film("x", { runtime: 600 }))).toBe(true);
+    expect(isSeriesLike(e("2026-01-01", "x"), film("x", { runtime: 95 }))).toBe(false);
   });
   it("orders older favourites by stars, then title", () => {
     expect(w.favorites.map((x) => x.slug)).toEqual(["alpha", "zeta", "mid"]);
@@ -166,11 +170,29 @@ describe("round 6 rules", () => {
   it("counts crew per viewing and first-time watches", () => {
     expect(w.writers[0]).toMatchObject({ name: "W", count: 2 });
     expect(w.dops[0]).toMatchObject({ name: "P", count: 2 });
-    expect(w.directors[0].count).toBe(7 - 1);
-    expect(w.firstWatches).toBe(4);
+    expect(w.directors[0].count).toBe(5);
+    expect(w.firstWatches).toBe(3);
   });
   it("builds a persona", () => {
     expect(w.persona.level).toBeGreaterThanOrEqual(1);
     expect(w.persona.genre).toBe("Drama");
+  });
+});
+
+describe("two wolves", () => {
+  const entries = [
+    e("2026-03-01", "seventh", { rating: 4.5 }),
+    e("2026-03-02", "romcom", { rating: 4.5 }),
+    e("2026-03-03", "dumb", { rating: 3, liked: true }),
+  ];
+  const films = {
+    seventh: film("seventh", { genres: ["Drama"], avgRating: 4.2, runtime: 96, year: 1957, languages: ["Swedish"] }),
+    romcom: film("romcom", { genres: ["Drama", "Comedy"], avgRating: 4.4 }),
+    dumb: film("dumb", { genres: ["Action"], avgRating: 2.1 }),
+  };
+  const w = computeWrapped(2026, profile, entries, films);
+  it("picks a purely serious film against a liked light one", () => {
+    expect(w.wolves?.art.slug).toBe("seventh");
+    expect(w.wolves?.light.slug).toBe("dumb");
   });
 });

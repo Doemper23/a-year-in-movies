@@ -336,49 +336,47 @@ export function buildSlides(w: Wrapped): Slide[] {
         ctx.fillStyle = C.cream;
         textBlock(ctx, T.s_rhythm_title, PAD, 720, W - PAD * 2, 70, 2);
       });
+      const mTitles = w.marathon.count > 1 ? w.marathon.watches.map((x) => x.film?.title ?? x.title) : [];
+      const shownTitles = mTitles.length > 6 ? [...mTitles.slice(0, 5), `+${mTitles.length - 5}`] : mTitles;
       const blocks = [
-        { label: T.s_rhythm_streak, big: String(w.streak.days), sub: `${T.s_rhythm_days} · ${T.fmtDate(w.streak.start)}`, extra: "" },
-        {
-          label: T.s_rhythm_marathon,
-          big: String(w.marathon.count),
-          sub: T.fmtDate(w.marathon.date),
-          extra: w.marathon.count > 1 ? w.marathon.watches.map((x) => x.film?.title ?? x.title).join(" · ") : "",
-        },
+        { label: T.s_rhythm_streak, big: String(w.streak.days), sub: `${T.s_rhythm_days} · ${T.fmtDate(w.streak.start)}`, list: [] as string[] },
+        { label: T.s_rhythm_marathon, big: String(w.marathon.count), sub: T.fmtDate(w.marathon.date), list: shownTitles },
         ...(w.longestBreak && w.longestBreak.days >= 2
           ? [
               {
                 label: T.s_rhythm_break,
                 big: String(w.longestBreak.days),
                 sub: T.s_rhythm_break_days(T.fmtDate(w.longestBreak.from), T.fmtDate(w.longestBreak.to)),
-                extra: "",
+                list: [] as string[],
               },
             ]
           : []),
       ];
-      const bh = blocks.length === 3 ? 280 : 340;
+      const baseH = 220;
+      const lineH = 42;
+      let y = 850;
       blocks.forEach((b, i) => {
+        const bh = baseH + (b.list.length ? b.list.length * lineH + 20 : 0);
+        const by = y;
+        y += bh + 26;
         reveal(ctx, prog(t, 1.6 + i * 0.8), () => {
-          const y = 860 + i * (bh + 30);
           ctx.fillStyle = "rgba(13,14,18,0.35)";
-          rrect(ctx, PAD, y, W - PAD * 2, bh, 36);
+          rrect(ctx, PAD, by, W - PAD * 2, bh, 36);
           ctx.fill();
           ctx.textAlign = "left";
-          font(ctx, 34, 700, FONT_BODY);
+          font(ctx, 32, 700, FONT_BODY);
           ctx.fillStyle = C.lemon;
-          ctx.fillText(b.label.toUpperCase(), PAD + 50, y + 70);
-          font(ctx, bh === 280 ? 150 : 180, 800, FONT_DISPLAY);
+          ctx.fillText(b.label.toUpperCase(), PAD + 50, by + 64);
+          font(ctx, 130, 800, FONT_DISPLAY);
           ctx.fillStyle = C.cream;
-          ctx.fillText(b.big, PAD + 40, y + bh - 50);
+          ctx.fillText(b.big, PAD + 44, by + 186);
           const bigW = ctx.measureText(b.big).width;
-          const tx = PAD + 80 + bigW;
-          const tw = W - PAD * 2 - bigW - 130;
+          const tx = PAD + 90 + bigW;
+          const tw = W - PAD * 2 - bigW - 140;
           font(ctx, 34, 500, FONT_BODY);
-          const yy = textBlock(ctx, b.sub, tx, y + bh * 0.55, tw, 42, 2);
-          if (b.extra) {
-            font(ctx, 26, 500, FONT_BODY);
-            ctx.globalAlpha *= 0.8;
-            ctx.fillText(ellipsize(ctx, b.extra, tw), tx, yy + 6);
-          }
+          textBlock(ctx, b.sub, tx, by + 130, tw, 42, 2);
+          font(ctx, 32, 600, FONT_BODY);
+          b.list.forEach((title, k) => ctx.fillText(ellipsize(ctx, `– ${title}`, W - PAD * 2 - 100), PAD + 50, by + baseH + 20 + k * lineH));
         });
       });
       chrome(ctx, w, C.cream);
@@ -583,8 +581,13 @@ export function buildSlides(w: Wrapped): Slide[] {
     const d0 = ok(w.directors[0]);
     const wr0 = ok(w.writers[0]);
     const dp0 = ok(w.dops[0]);
-    const cast = meta ? w.actors.filter((a) => a.count >= 2).slice(0, 4) : [];
-    const full = !!(d0 && wr0 && dp0 && cast.length >= 3);
+    const top = (r?: Ranked) => (meta && r ? r : null);
+    // Actors seen more than once come first; the list is topped up to three from the rest.
+    const seenTwice = meta ? w.actors.filter((a) => a.count >= 2) : [];
+    const cast = (seenTwice.length >= 3 ? seenTwice : [...seenTwice, ...w.actors.filter((a) => a.count < 2)]).slice(0, 4);
+    const crewW = wr0 ?? top(w.writers[0]);
+    const crewP = dp0 ?? top(w.dops[0]);
+    const full = !!(d0 && (crewW || crewP) && cast.length >= 3);
     const star = d0 ?? cast[0] ?? null;
     if (star) {
       const starRole = star === d0 ? T.s_role_director : T.s_role_actor;
@@ -592,7 +595,11 @@ export function buildSlides(w: Wrapped): Slide[] {
       const avg = rated.length ? fmtNum(rated.reduce((s, f) => s + f.rating!, 0) / rated.length, 1) : null;
       const why = T.s_crew_why(star.count, star.films.length, avg);
       const rows: [string, Ranked][] = full
-        ? [[T.s_role_writer, wr0!], [T.s_role_dop, dp0!], ...cast.map((c, i): [string, Ranked] => [i === 0 ? T.s_role_cast : "", c])]
+        ? [
+            ...(crewW ? [[T.s_role_writer, crewW] as [string, Ranked]] : []),
+            ...(crewP ? [[T.s_role_dop, crewP] as [string, Ranked]] : []),
+            ...cast.map((c, i): [string, Ranked] => [i === 0 ? T.s_role_cast : "", c]),
+          ]
         : [];
       const actorLine = !full && cast[0] && cast[0] !== star ? T.s_crew_also_actor(cast[0].name, cast[0].count) : null;
       S.push({
@@ -705,38 +712,23 @@ export function buildSlides(w: Wrapped): Slide[] {
           font(ctx, 60, 800, FONT_DISPLAY);
           ctx.fillText(T.s_age_now(w.year), PAD, 380);
         });
-        reveal(ctx, prog(t, 0.6), () => {
-          ctx.textAlign = "left";
-          ctx.fillStyle = C.ink;
-          font(ctx, 280, 800, FONT_DISPLAY);
-          ctx.fillText(String(w.year), PAD - 10, 650);
-          if (!present) {
-            const sp = easeInOut(prog(t, 1.3, 0.5));
-            const yw = ctx.measureText(String(w.year)).width;
-            ctx.fillStyle = C.orange;
-            ctx.save();
-            ctx.translate(PAD - 20, 560);
-            ctx.rotate(-0.06);
-            ctx.fillRect(0, 0, (yw + 20) * sp, 26);
-            ctx.restore();
-          }
-        });
-        reveal(ctx, prog(t, 1.9), () => {
+        reveal(ctx, prog(t, 1.0), () => {
           ctx.textAlign = "left";
           ctx.fillStyle = C.ink;
           font(ctx, 58, 800, FONT_DISPLAY);
-          textBlock(ctx, line2, PAD, 760, W - PAD * 2, 68, 2);
-          if (!present) {
-            ctx.fillStyle = C.orange;
-            const label = T.s_age_decade(fav);
-            fitSize(ctx, label, W - PAD * 2, 150, 800);
-            ctx.fillText(label, PAD - 6, 1020);
-          }
+          textBlock(ctx, line2, PAD, 470, W - PAD * 2, 68, 2);
+        });
+        reveal(ctx, prog(t, 1.6), () => {
+          ctx.textAlign = "left";
+          ctx.fillStyle = C.orange;
+          const label = T.s_age_decade(fav);
+          fitSize(ctx, label, W - PAD * 2, 190, 800);
+          ctx.fillText(label, PAD - 6, 780);
         });
         const ds = w.decades.slice(-8);
         const max = Math.max(...ds.map((d) => d.count));
-        const rowH = Math.min(54, 400 / ds.length);
-        const by = present ? 920 : 1090;
+        const rowH = Math.min(62, 460 / ds.length);
+        const by = 880;
         ds.forEach((d, i) => {
           const p = easeOut(prog(t, 2.3 + i * 0.08, 0.7));
           const y = by + i * rowH;
@@ -763,6 +755,73 @@ export function buildSlides(w: Wrapped): Slide[] {
         chrome(ctx, w, C.ink);
       },
     });
+  }
+
+  // 9b. Time machine, part two: the oldest and the newest film of the year, with posters
+  {
+    const o = w.oldest;
+    const n = w.newest;
+    const oy = o ? (o.film?.year ?? o.year) : null;
+    const ny = n ? (n.film?.year ?? n.year) : null;
+    if (o && n && oy && ny && ny - oy >= 5 && (o.slug ?? o.title) !== (n.slug ?? n.title)) {
+      const sides = [
+        { wt: o, y: oy, label: T.s_span_oldest, cx: W / 4 + 10, s: 0.6 },
+        { wt: n, y: ny, label: T.s_span_newest, cx: (W * 3) / 4 - 10, s: 1.0 },
+      ];
+      S.push({
+        id: "timespan",
+        duration: 7,
+        draw(ctx, t) {
+          bg(ctx, C.ink);
+          blobs(ctx, t, [C.orange, C.lemon], 9);
+          kicker(ctx, T.s_age_kicker, t, C.orange);
+          reveal(ctx, prog(t, 0.3), () => {
+            ctx.textAlign = "left";
+            ctx.fillStyle = C.cream;
+            font(ctx, 60, 800, FONT_DISPLAY);
+            textBlock(ctx, T.s_span_title(ny - oy), PAD, 370, W - PAD * 2, 70, 3);
+          });
+          const pw = 380;
+          // A time axis running between the two posters.
+          const ap = easeInOut(prog(t, 0.8, 1.2));
+          ctx.fillStyle = "rgba(255,246,224,0.3)";
+          ctx.fillRect(W / 4, 1290, (W / 2) * ap, 6);
+          for (const sd of sides) {
+            const p = easeBack(prog(t, sd.s, 0.8));
+            if (p <= 0) continue;
+            ctx.save();
+            ctx.translate(sd.cx, 600 + pw * 0.75);
+            ctx.rotate((sd === sides[0] ? -0.04 : 0.04) * p);
+            ctx.scale(p, p);
+            poster(ctx, sd.wt, -pw / 2, -pw * 0.75, pw);
+            ctx.restore();
+            reveal(ctx, prog(t, sd.s + 0.5), () => {
+              ctx.textAlign = "center";
+              ctx.fillStyle = C.orange;
+              font(ctx, 28, 700, FONT_BODY);
+              ctx.fillText(sd.label.toUpperCase(), sd.cx, 1220);
+              ctx.fillStyle = C.lemon;
+              ctx.beginPath();
+              ctx.arc(sd.cx, 1293, 16, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = C.cream;
+              font(ctx, 110, 800, FONT_DISPLAY);
+              ctx.fillText(String(sd.y), sd.cx, 1430);
+              font(ctx, 36, 700, FONT_BODY);
+              textBlock(ctx, sd.wt.film?.title ?? sd.wt.title, sd.cx, 1495, W / 2 - 80, 44, 2);
+            });
+          }
+          reveal(ctx, prog(t, 2.6), () => {
+            ctx.textAlign = "left";
+            ctx.fillStyle = C.cream;
+            font(ctx, 34, 500, FONT_BODY);
+            textBlock(ctx, T.s_span_body(ny - oy), PAD, 1650, W - PAD * 2, 46, 3);
+          });
+          chrome(ctx, w, C.cream);
+          grain(ctx, t);
+        },
+      });
+    }
   }
 
   // 10. Passport: country stamps, languages
@@ -794,7 +853,7 @@ export function buildSlides(w: Wrapped): Slide[] {
           textBlock(ctx, T.s_world_title(w.countries.length), PAD, 370, W - PAD * 2, 70, 3);
         });
         // Passport page.
-        const px = PAD - 30, py = 560, pw = W - PAD * 2 + 60, ph = 780;
+        const px = PAD - 30, py = 540, pw = W - PAD * 2 + 60, ph = 620;
         const pp = easeOut(prog(t, 0.6, 0.7));
         ctx.save();
         ctx.translate(0, (1 - pp) * 300);
@@ -830,8 +889,8 @@ export function buildSlides(w: Wrapped): Slide[] {
           const col = i % 3;
           const row = Math.floor(i / 3);
           const cx = px + pw * (0.2 + col * 0.3) + jit(i, 1) * 40;
-          const cy = py + 250 + row * 300 + jit(i, 2) * 40;
-          const s = 1 + (1 - easeOut(sp)) * 0.8;
+          const cy = py + 190 + row * 250 + jit(i, 2) * 30;
+          const s = (1 + (1 - easeOut(sp)) * 0.8) * 0.86;
           ctx.save();
           ctx.translate(cx, cy);
           ctx.rotate(jit(i, 3) * 0.6);
@@ -867,8 +926,30 @@ export function buildSlides(w: Wrapped): Slide[] {
         reveal(ctx, prog(t, 3.4), () => {
           ctx.textAlign = "left";
           ctx.fillStyle = C.cream;
-          font(ctx, 36, 500, FONT_BODY);
-          textBlock(ctx, body, PAD, py + ph + 80, W - PAD * 2, 50, 7);
+          font(ctx, 32, 500, FONT_BODY);
+          textBlock(ctx, body, PAD, py + ph + 70, W - PAD * 2, 44, 5);
+        });
+        // Top 10 countries, two columns.
+        const list = w.countries.slice(0, 10);
+        reveal(ctx, prog(t, 3.9), () => {
+          const ly = 1530;
+          ctx.fillStyle = C.sky;
+          font(ctx, 26, 700, FONT_BODY);
+          ctx.textAlign = "left";
+          ctx.fillText(T.s_world_top10.toUpperCase(), PAD, ly - 20);
+          const colW = (W - PAD * 2 - 40) / 2;
+          list.forEach((c, i) => {
+            const x = PAD + (i < 5 ? 0 : colW + 40);
+            const y = ly + 28 + (i % 5) * 46;
+            ctx.textAlign = "left";
+            ctx.fillStyle = C.cream;
+            font(ctx, 30, 700, FONT_BODY);
+            ctx.fillText(ellipsize(ctx, `${i + 1}. ${T.country(c.name)}`, colW - 70), x, y);
+            ctx.textAlign = "right";
+            ctx.globalAlpha *= 0.7;
+            ctx.fillText(String(c.count), x + colW, y);
+            ctx.globalAlpha /= 0.7;
+          });
         });
         chrome(ctx, w, C.cream);
         grain(ctx, t);
@@ -958,20 +1039,14 @@ export function buildSlides(w: Wrapped): Slide[] {
         bg(ctx, C.orange);
         blobs(ctx, t, [C.pink, C.lemon], 12);
         kicker(ctx, T.s_fav_kicker, t, C.ink);
-        reveal(ctx, prog(t, 0.3), () => {
-          ctx.textAlign = "left";
-          ctx.fillStyle = C.ink;
-          font(ctx, 32, 600, FONT_BODY);
-          textBlock(ctx, T.s_fav_sub, PAD, 345, W - PAD * 2, 40, 2);
-        });
         const cols = 3;
         const gap = 36;
         const rows = Math.ceil(favs.length / cols);
-        const avail = 1700 - 430 - (rows - 1) * (gap + 60) - 60;
+        const avail = 1700 - 360 - (rows - 1) * (gap + 60) - 60;
         const pw = Math.min((W - PAD * 2 - gap * (cols - 1)) / cols, avail / rows / 1.5);
         const x0 = (W - (pw * cols + gap * (cols - 1))) / 2;
         const gridH = rows * pw * 1.5 + (rows - 1) * (gap + 60);
-        const y0 = 430 + Math.max(0, (1310 - gridH) / 2);
+        const y0 = 360 + Math.max(0, (1380 - gridH) / 2);
         favs.forEach((f, i) => {
           const p = easeBack(prog(t, 0.4 + i * 0.15, 0.7));
           if (p <= 0) return;
@@ -1135,6 +1210,20 @@ export function buildSlides(w: Wrapped): Slide[] {
     const { art, light } = w.wolves;
     const artTitle = art.film?.title ?? art.title;
     const lightTitle = light.film?.title ?? light.title;
+    const af = art.film!;
+    const artInfo = [
+      af.directors[0],
+      af.year,
+      af.runtime ? T.s_wolves_runtime(af.runtime) : null,
+      `${T.s_wolves_you(art.rating!)}`,
+      af.avgRating ? T.s_wolves_crowd(fmtNum(af.avgRating, 1)) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const lf = light.film!;
+    const lightInfo = [T.genre(lf.genres.find((g) => /^(comedy|action|horror|animation|family|romance|adventure|fantasy|music|tv movie)$/i.test(g)) ?? lf.genres[0] ?? ""), lf.year, lf.avgRating ? T.s_wolves_crowd(fmtNum(lf.avgRating, 1)) : null, T.s_wolves_heart]
+      .filter(Boolean)
+      .join(" · ");
     S.push({
       id: "wolves",
       duration: 7.5,
@@ -1165,30 +1254,27 @@ export function buildSlides(w: Wrapped): Slide[] {
           ctx.translate(sd.cx, 560 + pw * 0.75);
           ctx.rotate((sd.gray ? -0.04 : 0.05) * p);
           ctx.scale(p, p);
-          if (sd.gray) ctx.filter = "grayscale(1) contrast(1.15)";
           poster(ctx, sd.w, -pw / 2, -pw * 0.75, pw);
-          ctx.filter = "none";
           ctx.restore();
           reveal(ctx, prog(t, sd.s + 0.4), () => {
             ctx.textAlign = "center";
             ctx.fillStyle = sd.gray ? C.cream : C.ink;
             font(ctx, 40, 800, FONT_DISPLAY);
-            textBlock(ctx, sd.w.film?.title ?? sd.w.title, sd.cx, 1160, W / 2 - 80, 46, 2);
-            if (sd.w.rating) stars(ctx, sd.w.rating, sd.cx - 90, 1280, 36, sd.gray ? C.cream : C.ink);
-            if (!sd.gray) {
-              font(ctx, 60, 800, FONT_BODY);
-              ctx.fillText("♥", sd.cx + 150, 1285);
-            }
+            const yy = textBlock(ctx, sd.w.film?.title ?? sd.w.title, sd.cx, 1150, W / 2 - 80, 46, 2);
+            font(ctx, 26, 600, FONT_BODY);
+            ctx.globalAlpha *= 0.85;
+            textBlock(ctx, sd.gray ? artInfo : lightInfo, sd.cx, yy + 6, W / 2 - 90, 34, 3);
+            ctx.globalAlpha /= 0.85;
           });
         }
         reveal(ctx, prog(t, 2.6), () => {
           ctx.fillStyle = "rgba(13,14,18,0.82)";
-          rrect(ctx, PAD - 30, 1380, W - PAD * 2 + 60, 380, 32);
+          rrect(ctx, PAD - 30, 1430, W - PAD * 2 + 60, 340, 32);
           ctx.fill();
           ctx.textAlign = "left";
           ctx.fillStyle = C.cream;
-          font(ctx, 38, 500, FONT_BODY);
-          textBlock(ctx, T.s_wolves_body(artTitle, lightTitle), PAD + 10, 1450, W - PAD * 2 - 20, 52, 6);
+          font(ctx, 36, 500, FONT_BODY);
+          textBlock(ctx, T.s_wolves_body(artTitle, lightTitle), PAD + 10, 1500, W - PAD * 2 - 20, 50, 5);
         });
         chrome(ctx, w, C.cream);
         grain(ctx, t);
@@ -1394,217 +1480,6 @@ export function buildSlides(w: Wrapped): Slide[] {
     },
   });
 
-  // 15b. The alter ego's movie poster
-  {
-    type Art = { bg: [string, string]; motif: string };
-    const g = P.genre ?? "";
-    const art: Art =
-      g === "Drama" ? { bg: ["#1b2a49", "#4a6fa5"], motif: "rain" }
-      : g === "Horror" ? { bg: ["#140000", "#7a0a0a"], motif: "moon" }
-      : g === "Comedy" || g === "Family" ? { bg: ["#ffb000", "#ff6a2b"], motif: "confetti" }
-      : g === "Animation" ? { bg: ["#6b4cff", "#ff6fb5"], motif: "confetti" }
-      : g === "Science Fiction" ? { bg: ["#050816", "#2b1b5a"], motif: "planet" }
-      : g === "Romance" ? { bg: ["#d81b60", "#ff9ab8"], motif: "heart" }
-      : g === "Crime" || g === "Thriller" || g === "Mystery" ? { bg: ["#0a0a0a", "#3a3a3a"], motif: "spot" }
-      : g === "Documentary" || g === "History" || g === "War" ? { bg: ["#2e241a", "#a68a64"], motif: "rays" }
-      : g === "Action" || g === "Adventure" || g === "Western" ? { bg: ["#e2401b", "#ffcf3f"], motif: "rays" }
-      : g === "Music" ? { bg: ["#06302d", "#21c4a3"], motif: "rings" }
-      : g === "Fantasy" ? { bg: ["#1f0d3d", "#6b3fa0"], motif: "crescent" }
-      : { bg: ["#14213d", "#fca311"], motif: "spot" };
-    const rnd = (i: number) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1;
-    const billing = [
-      `${T.poster_starring.toUpperCase()} @${w.profile.username.toUpperCase()}`,
-      w.actors[0] ? `${T.poster_guest.toUpperCase()} ${w.actors[0].name.toUpperCase()}` : "",
-      w.directors[0] ? `${T.poster_directed.toUpperCase()} ${w.directors[0].name.toUpperCase()}` : "",
-    ]
-      .filter(Boolean)
-      .join("   ·   ");
-    S.push({
-      id: "poster",
-      duration: 7,
-      draw(ctx, t) {
-        bg(ctx, "#0b0b0e");
-        kicker(ctx, T.s_poster_kicker, t, C.lemon, 120);
-        const pw = 800, ph = 1200, px = (W - pw) / 2, py = 200;
-        const ap = easeOut(prog(t, 0.2, 0.9));
-        ctx.save();
-        ctx.translate(W / 2, py + ph / 2);
-        ctx.scale(0.9 + 0.1 * ap, 0.9 + 0.1 * ap);
-        ctx.globalAlpha = ap;
-        ctx.translate(-W / 2, -(py + ph / 2));
-        ctx.shadowColor = "rgba(255,210,63,0.35)";
-        ctx.shadowBlur = 80;
-        const gr = ctx.createLinearGradient(0, py, 0, py + ph);
-        gr.addColorStop(0, art.bg[0]);
-        gr.addColorStop(1, art.bg[1]);
-        ctx.fillStyle = gr;
-        ctx.fillRect(px, py, pw, ph);
-        ctx.shadowColor = "transparent";
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(px, py, pw, ph);
-        ctx.clip();
-        const cx = W / 2;
-        const my = py + ph * 0.42;
-        if (art.motif === "rain") {
-          ctx.strokeStyle = "rgba(220,235,255,0.35)";
-          ctx.lineWidth = 2;
-          for (let i = 0; i < 90; i++) {
-            const x = px + rnd(i) * pw;
-            const y = py + ((rnd(i + 99) * ph + t * 600) % ph);
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x - 8, y + 40);
-            ctx.stroke();
-          }
-        } else if (art.motif === "moon" || art.motif === "crescent") {
-          ctx.fillStyle = art.motif === "moon" ? "#e03a2f" : "#f6e7b0";
-          ctx.beginPath();
-          ctx.arc(cx, my - 120, 200, 0, Math.PI * 2);
-          ctx.fill();
-          if (art.motif === "crescent") {
-            ctx.fillStyle = art.bg[0];
-            ctx.beginPath();
-            ctx.arc(cx + 80, my - 170, 180, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.fillStyle = "#fff6e0";
-          for (let i = 0; i < 50; i++) {
-            ctx.globalAlpha = 0.3 + 0.6 * Math.abs(Math.sin(t * 2 + i));
-            ctx.fillRect(px + rnd(i) * pw, py + rnd(i + 7) * ph * 0.6, 3, 3);
-          }
-          ctx.globalAlpha = 1;
-        } else if (art.motif === "confetti") {
-          const cols = [C.lemon, C.pink, C.sky, C.mint, C.cream, C.violet];
-          for (let i = 0; i < 80; i++) {
-            ctx.fillStyle = cols[i % cols.length];
-            const x = px + rnd(i) * pw;
-            const y = py + ((rnd(i + 50) * ph + t * 120 * (0.5 + rnd(i + 3))) % ph);
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(t * 2 + i);
-            ctx.fillRect(-8, -4, 16, 8);
-            ctx.restore();
-          }
-        } else if (art.motif === "planet") {
-          ctx.fillStyle = "#fff6e0";
-          for (let i = 0; i < 120; i++) {
-            ctx.globalAlpha = 0.2 + 0.7 * Math.abs(Math.sin(t * 1.5 + i));
-            ctx.fillRect(px + rnd(i) * pw, py + rnd(i + 11) * ph, 2, 2);
-          }
-          ctx.globalAlpha = 1;
-          const pg = ctx.createRadialGradient(cx - 60, my - 200, 20, cx, my - 140, 220);
-          pg.addColorStop(0, "#ff9a5c");
-          pg.addColorStop(1, "#7b2cbf");
-          ctx.fillStyle = pg;
-          ctx.beginPath();
-          ctx.arc(cx, my - 140, 200, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = "rgba(255,246,224,0.8)";
-          ctx.lineWidth = 8;
-          ctx.beginPath();
-          ctx.ellipse(cx, my - 140, 330, 60, -0.3, 0, Math.PI * 2);
-          ctx.stroke();
-        } else if (art.motif === "heart") {
-          ctx.fillStyle = "rgba(255,246,224,0.85)";
-          const s = 1 + 0.04 * Math.sin(t * 6);
-          ctx.save();
-          ctx.translate(cx, my - 140);
-          ctx.scale(s * 11, s * 11);
-          ctx.beginPath();
-          ctx.moveTo(0, 6);
-          ctx.bezierCurveTo(-24, -10, -12, -28, 0, -16);
-          ctx.bezierCurveTo(12, -28, 24, -10, 0, 6);
-          ctx.fill();
-          ctx.restore();
-        } else if (art.motif === "rays") {
-          ctx.save();
-          ctx.translate(cx, my);
-          ctx.rotate(t * 0.15);
-          ctx.fillStyle = "rgba(255,246,224,0.22)";
-          for (let i = 0; i < 18; i++) {
-            ctx.rotate((Math.PI * 2) / 18);
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(-60, -1200);
-            ctx.lineTo(60, -1200);
-            ctx.fill();
-          }
-          ctx.restore();
-        } else if (art.motif === "rings") {
-          ctx.strokeStyle = "rgba(255,246,224,0.35)";
-          ctx.lineWidth = 6;
-          for (let i = 0; i < 8; i++) {
-            const r = ((i * 90 + t * 120) % 720) + 20;
-            ctx.beginPath();
-            ctx.arc(cx, my - 60, r, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-        } else {
-          const sg = ctx.createRadialGradient(cx, my - 40, 20, cx, my - 40, 520);
-          sg.addColorStop(0, "rgba(255,246,224,0.55)");
-          sg.addColorStop(1, "rgba(255,246,224,0)");
-          ctx.fillStyle = sg;
-          ctx.beginPath();
-          ctx.moveTo(cx - 40, py);
-          ctx.lineTo(cx + 40, py);
-          ctx.lineTo(cx + 380, py + ph * 0.75);
-          ctx.lineTo(cx - 380, py + ph * 0.75);
-          ctx.fill();
-        }
-        // The hero's silhouette.
-        ctx.fillStyle = "rgba(8,8,10,0.92)";
-        ctx.beginPath();
-        ctx.arc(cx, my + 40, 78, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(cx - 230, py + ph * 0.8);
-        ctx.bezierCurveTo(cx - 220, my + 150, cx - 120, my + 130, cx, my + 130);
-        ctx.bezierCurveTo(cx + 120, my + 130, cx + 220, my + 150, cx + 230, py + ph * 0.8);
-        ctx.fill();
-        // Darken the foot for the credits.
-        const fg = ctx.createLinearGradient(0, py + ph * 0.6, 0, py + ph);
-        fg.addColorStop(0, "rgba(0,0,0,0)");
-        fg.addColorStop(1, "rgba(0,0,0,0.9)");
-        ctx.fillStyle = fg;
-        ctx.fillRect(px, py + ph * 0.6, pw, ph * 0.4);
-        ctx.restore();
-        // Type.
-        ctx.textAlign = "center";
-        ctx.fillStyle = C.cream;
-        font(ctx, 24, 700, FONT_BODY);
-        ctx.fillText(T.poster_presents(w.profile.username).toUpperCase(), cx, py + 70);
-        ctx.font = `italic 700 34px ${FONT_SERIF}`;
-        ctx.fillText(T.persona_tagline(P.genre), cx, py + 125);
-        const tl = pName.toUpperCase().split(" ");
-        const tLines = tl.length > 2 ? [tl.slice(0, 2).join(" "), tl.slice(2).join(" ")] : [tl.join(" ")];
-        const ts = Math.min(...tLines.map((x) => fitSize(ctx, x, pw - 80, 110, 800)));
-        font(ctx, ts, 800, FONT_DISPLAY);
-        ctx.shadowColor = "rgba(0,0,0,0.6)";
-        ctx.shadowBlur = 20;
-        tLines.forEach((x, i) => ctx.fillText(x, cx, py + ph * 0.76 + i * ts * 0.98));
-        ctx.shadowColor = "transparent";
-        font(ctx, 19, 600, FONT_BODY);
-        ctx.globalAlpha *= 0.85;
-        textBlock(ctx, billing, cx, py + ph - 110, pw - 80, 26, 2);
-        font(ctx, 26, 800, FONT_BODY);
-        ctx.fillText(`${T.poster_billing(w.count, Math.round(w.minutes / 60))}  ·  ${T.poster_release(w.year).toUpperCase()}`, cx, py + ph - 40);
-        ctx.restore();
-        reveal(ctx, prog(t, 1.6), () => {
-          ctx.textAlign = "center";
-          ctx.fillStyle = C.cream;
-          font(ctx, 44, 800, FONT_DISPLAY);
-          ctx.fillText(pName, W / 2, py + ph + 110);
-          font(ctx, 32, 600, FONT_BODY);
-          ctx.fillStyle = C.lemon;
-          ctx.fillText(`${T.persona_level(P.level)} – ${T.persona_levels[P.level - 1]}`, W / 2, py + ph + 165);
-        });
-        chrome(ctx, w, C.cream);
-        grain(ctx, t);
-      },
-    });
-  }
-
   // 16. Summary card
   S.push({
     id: "summary",
@@ -1671,12 +1546,14 @@ export function buildSlides(w: Wrapped): Slide[] {
         }),
       );
       const lines: [string, string][] = [];
-      if (w.genres[0]) lines.push([T.s_sum_genre, T.genre(w.genres[0].name).charAt(0).toUpperCase() + T.genre(w.genres[0].name).slice(1)]);
+      const g3 = w.genres.slice(0, 3).map((g) => T.genre(g.name).charAt(0).toUpperCase() + T.genre(g.name).slice(1));
+      if (g3.length) lines.push([T.s_sum_genre, g3.join(" · ")]);
       if (w.directors[0]) lines.push([T.s_sum_director, w.directors[0].name]);
+      if (w.actors[0]) lines.push([T.s_sum_actor, w.actors[0].name]);
       lines.push([T.s_persona_kicker, pName]);
       lines.forEach(([k, v], i) =>
         reveal(ctx, prog(t, 2.0 + i * 0.2), () => {
-          const y = gy + 250 + i * 130;
+          const y = gy + 250 + i * 122;
           ctx.fillStyle = "rgba(13,14,18,0.18)";
           ctx.fillRect(120, y - 70, W - 240, 3);
           ctx.textAlign = "left";
@@ -1698,7 +1575,7 @@ export function buildSlides(w: Wrapped): Slide[] {
   });
 
   // Fixed running order (some slides are optional), and enough time to read.
-  const ORDER = ["intro", "count", "opening", "months", "rhythm", "rewatch", "favorites", "yeartop", "genres", "crew", "filmage", "world", "ratings", "wolves", "review", "watchlist", "habits", "persona", "poster", "summary"];
+  const ORDER = ["intro", "count", "opening", "months", "rhythm", "rewatch", "favorites", "yeartop", "genres", "crew", "filmage", "timespan", "world", "ratings", "wolves", "review", "watchlist", "habits", "persona", "summary"];
   S.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   for (const s of S) s.duration = Math.round((s.duration * 1.25 + 2.5) * 10) / 10;
   return S;

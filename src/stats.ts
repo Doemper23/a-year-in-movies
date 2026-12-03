@@ -86,6 +86,10 @@ export interface Wrapped {
   languages: Ranked[];
   decades: { decade: number; count: number }[];
   oldest: Watch | null;
+  /** Most recent release you watched (latest watch wins ties). */
+  newest: Watch | null;
+  /** Share of films with details that also carry writer or cinematographer data. */
+  crewCoverage: number;
   freshShare: number;
   rated: number;
   avgRating: number | null;
@@ -157,6 +161,16 @@ function reviewScore(r: ReviewItem): number {
   return s;
 }
 
+/** Episodes, specials and miniseries that Letterboxd lists as films: very short or very long runtimes, or episode-style titles. */
+export function isSeriesLike(e: DiaryEntry, film: FilmMeta | null): boolean {
+  const title = film?.title ?? e.title;
+  if (/\bseason \d|\bepisode \d|\d+\.\s*évad|\bS\d{1,2}\s?E\d{1,2}\b/i.test(title)) return true;
+  const rt = film?.runtime ?? e.runtime ?? null;
+  return rt != null && (rt < SERIES_MAX_SHORT || rt > SERIES_MIN_LONG);
+}
+export const SERIES_MAX_SHORT = 40;
+export const SERIES_MIN_LONG = 300;
+
 export function computeWrapped(
   year: number,
   profile: Profile,
@@ -164,6 +178,8 @@ export function computeWrapped(
   films: Record<string, FilmMeta | null>,
   extras?: Extras,
 ): Wrapped {
+  // Series stay out of every stat.
+  entries = entries.filter((e) => !isSeriesLike(e, (e.slug && films[e.slug]) || null));
   const watches: Watch[] = entries
     .filter((e) => e.date.startsWith(String(year)))
     .map((e) => ({ ...e, film: (e.slug && films[e.slug]) || null }))
@@ -334,23 +350,37 @@ export function computeWrapped(
   const favDecade = decades.length ? decades.reduce((a, b) => (b.count > a.count ? b : a)).decade : null;
   const thisYearShare = withYear.length ? withYear.filter((w) => (w.film?.year ?? w.year) === year).length / withYear.length : 0;
 
-  // Two wolves: the best-rated serious film vs. a liked film that the crowd (or you) rated low.
-  const SERIOUS = /drama|documentary|history|war/i;
-  const LIGHT = /comedy|action|horror|animation|family|romance|adventure|fantasy/i;
+  // Two wolves. The serious side needs real evidence: film details, a serious genre and no light one,
+  // your 4+ stars and a strong community average; long, older and non-English films score higher.
+  const SERIOUS = /^(drama|documentary|history|war)$/i;
+  const LIGHT = /^(comedy|action|horror|animation|family|romance|adventure|fantasy|music|tv movie)$/i;
   const uniqueW = dedupeFilms([...watches].reverse());
+  const artScore = (w: Watch) => {
+    const f = w.film!;
+    return (
+      w.rating! * 2 +
+      (f.avgRating ?? 3) +
+      Math.min(f.runtime ?? 100, 200) / 60 +
+      (f.year && f.year < 1980 ? 1 : 0) +
+      (f.languages[0] && f.languages[0] !== "English" ? 0.5 : 0)
+    );
+  };
   const art =
     uniqueW
-      .filter((w) => w.rating != null && w.rating >= 4 && (!w.film || w.film.genres.some((g) => SERIOUS.test(g))))
-      .sort((a, b) => b.rating! - a.rating! || (b.film?.runtime ?? 0) - (a.film?.runtime ?? 0))[0] ?? null;
-  const lightPool = uniqueW.filter((w) => w.liked && w !== art && w.slug !== art?.slug);
+      .filter(
+        (w) =>
+          w.film &&
+          w.rating != null &&
+          w.rating >= 4 &&
+          (w.film.avgRating ?? 0) >= 3.6 &&
+          w.film.genres.some((g) => SERIOUS.test(g)) &&
+          !w.film.genres.some((g) => LIGHT.test(g)),
+      )
+      .sort((a, b) => artScore(b) - artScore(a))[0] ?? null;
+  const lightPool = uniqueW.filter((w) => w.film && w.liked && w.slug !== art?.slug && w.film.genres.some((g) => LIGHT.test(g)));
   const lightScore = (w: Watch) => w.film?.avgRating ?? w.rating ?? 5;
-  const light =
-    lightPool
-      .filter((w) => !w.film || w.film.genres.some((g) => LIGHT.test(g)))
-      .sort((a, b) => lightScore(a) - lightScore(b))[0] ??
-    lightPool.sort((a, b) => lightScore(a) - lightScore(b))[0] ??
-    null;
-  const wolves = art && light && lightScore(light) < (art.rating ?? 5) ? { art, light } : null;
+  const light = lightPool.sort((a, b) => lightScore(a) - lightScore(b))[0] ?? null;
+  const wolves = art && light && lightScore(light) <= (art.film!.avgRating ?? 5) - 0.5 ? { art, light } : null;
   const withLang = withMeta.filter((w) => w.film!.languages.length);
   const nonEnglish = withLang.length ? withLang.filter((w) => w.film!.languages[0] !== "English").length / withLang.length : 0;
 
@@ -423,6 +453,8 @@ export function computeWrapped(
     languages,
     decades,
     oldest,
+    newest: withYear.length ? withYear.reduce((a, b) => ((b.film?.year ?? b.year)! >= (a.film?.year ?? a.year)! ? b : a)) : null,
+    crewCoverage: withMeta.length ? withMeta.filter((w) => w.film!.writers?.length || w.film!.dop?.length).length / withMeta.length : 0,
     freshShare,
     rated: ratedW.length,
     avgRating,

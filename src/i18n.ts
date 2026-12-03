@@ -268,9 +268,20 @@ const hu = {
   s_sum_films: "film",
   s_sum_hours: "óra",
   s_sum_avg: "átlag",
-  s_sum_genre: "Top műfaj",
+  s_sum_genre: "Top 3 műfaj",
   s_sum_director: "Top rendező",
   s_sum_top4: (y: number) => `${y} top 4`,
+  s_sum_actor: "Top színész",
+  s_world_top10: "Top 10 ország",
+  s_span_oldest: "A legrégebbi",
+  s_span_newest: "A legújabb",
+  s_span_title: (n: number) => `${n} év filmtörténet egyetlen naplóban.`,
+  s_span_body: (n: number) => `Ennyi idő telt el a két film között. Te idén mindkettőt megnézted – valószínűleg ugyanazon a kanapén.`,
+  s_wolves_runtime: (m: number) => `${Math.floor(m / 60)} óra ${m % 60} perc`,
+  s_wolves_you: (r: number) => `tőled ${fmtNum(r, 1)}★`,
+  s_wolves_crowd: (a: string) => `közösség ${a}★`,
+  s_wolves_heart: "mégis ♥",
+  noCrew: "A filmoldalakról nem jött le író- és operatőradat, ezért a stáb hiányos lehet.",
 };
 type Dict = typeof hu;
 const en: Dict = {
@@ -462,9 +473,20 @@ const en: Dict = {
   s_sum_films: "films",
   s_sum_hours: "hours",
   s_sum_avg: "average",
-  s_sum_genre: "Top genre",
+  s_sum_genre: "Top 3 genres",
   s_sum_director: "Top director",
   s_sum_top4: (y) => `Top 4 of ${y}`,
+  s_sum_actor: "Top actor",
+  s_world_top10: "Top 10 countries",
+  s_span_oldest: "The oldest",
+  s_span_newest: "The newest",
+  s_span_title: (n) => `${n} years of film history in a single diary.`,
+  s_span_body: (n) => `That's how far apart these two are. You watched both this year – probably on the same couch.`,
+  s_wolves_runtime: (m) => `${Math.floor(m / 60)} h ${m % 60} min`,
+  s_wolves_you: (r) => `you ${fmtNum(r, 1)}★`,
+  s_wolves_crowd: (a) => `crowd ${a}★`,
+  s_wolves_heart: "still ♥",
+  noCrew: "No writer or cinematographer data came through from the film pages, so the crew may be incomplete.",
 };
 export let lang: Lang = (localStorageGet("lang") as Lang) ?? (navigator.language?.startsWith("hu") ? "hu" : "en");
 export let t: Dict = lang === "hu" ? hu : en;

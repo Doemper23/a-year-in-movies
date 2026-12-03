@@ -135,7 +135,12 @@ function show(w: Wrapped) {
     $("shuffle").hidden = !slides[i].shuffle;
   };
   player.onChange(0);
-  warn.textContent = w.metaCoverage < 0.8 ? t.partialMeta(Math.round(w.metaCoverage * 100)) : "";
+  warn.textContent = [
+    w.metaCoverage < 0.8 ? t.partialMeta(Math.round(w.metaCoverage * 100)) : "",
+    w.metaCoverage > 0.3 && w.crewCoverage === 0 ? t.noCrew : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   $("share").hidden = !("canShare" in navigator);
   if (import.meta.env.DEV) (window as any).__aym = { slides, wrapped: w };
 }
