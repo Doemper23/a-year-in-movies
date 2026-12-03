@@ -388,7 +388,7 @@ export function buildSlides(w: Wrapped): Slide[] {
 
   // 5b. Rewatches on VHS
   if (w.repeats.length) {
-    const reps = w.repeats.slice(0, 4);
+    const reps = w.repeats.slice(0, 5);
     const top = reps[0];
     const topViews = top.yearViews >= 2 ? top.yearViews : top.totalViews;
     S.push({
@@ -410,9 +410,9 @@ export function buildSlides(w: Wrapped): Slide[] {
           font(ctx, 36, 500, FONT_BODY);
           textBlock(ctx, T.s_repeat_body(w.rewatchViews, top.watch.film?.title ?? top.watch.title, topViews), PAD, 540, W - PAD * 2, 48, 5);
         });
-        const ch = 190;
-        const gap = 26;
-        const y0 = 860;
+        const ch = 160;
+        const gap = 18;
+        const y0 = 830;
         reps.forEach((r, i) => {
           const p = easeOut(prog(t, 1.6 + i * 0.25, 0.8));
           if (p <= 0) return;
@@ -439,27 +439,27 @@ export function buildSlides(w: Wrapped): Slide[] {
           ctx.fill();
           ctx.fillStyle = [C.orange, C.pink, C.sky, C.mint, C.lemon][i % 5];
           ctx.fillRect(lx, y + 28, 16, ch - 56);
-          poster(ctx, r.watch, lx + 32, y + 40, 80, { shadow: false });
+          poster(ctx, r.watch, lx + 32, y + 36, 58, { shadow: false });
           ctx.textAlign = "left";
           ctx.fillStyle = C.ink;
-          font(ctx, 40, 800, FONT_DISPLAY);
-          ctx.fillText(ellipsize(ctx, r.watch.film?.title ?? r.watch.title, lw - 150), lx + 132, y + 92);
-          font(ctx, 26, 600, FONT_BODY);
+          font(ctx, 36, 800, FONT_DISPLAY);
+          ctx.fillText(ellipsize(ctx, r.watch.film?.title ?? r.watch.title, lw - 130), lx + 110, y + 76);
+          font(ctx, 24, 600, FONT_BODY);
           const sub =
             r.yearViews >= 2 ? `${T.s_repeat_year(r.yearViews)} · ${T.s_repeat_total(r.totalViews)}` : `${T.s_repeat_rewatch} · ${T.s_repeat_total(r.totalViews)}`;
-          ctx.fillText(ellipsize(ctx, sub, lw - 150), lx + 132, y + 136);
+          ctx.fillText(ellipsize(ctx, sub, lw - 130), lx + 110, y + 114);
           // Reel windows with spinning hubs.
           const wx = lx + lw + 30;
           const ww = cw - lw - 78;
           ctx.fillStyle = "#2a2a31";
-          rrect(ctx, wx, y + 50, ww, ch - 100, 50);
+          rrect(ctx, wx, y + 42, ww, ch - 84, 38);
           ctx.fill();
           for (const k of [0, 1]) {
             const cx = wx + ww * (k ? 0.75 : 0.25);
             const cy = y + ch / 2;
             ctx.fillStyle = C.cream;
             ctx.beginPath();
-            ctx.arc(cx, cy, 30, 0, Math.PI * 2);
+            ctx.arc(cx, cy, 24, 0, Math.PI * 2);
             ctx.fill();
             ctx.save();
             ctx.translate(cx, cy);
@@ -467,7 +467,7 @@ export function buildSlides(w: Wrapped): Slide[] {
             ctx.fillStyle = "#16161a";
             for (let s = 0; s < 6; s++) {
               ctx.rotate(Math.PI / 3);
-              ctx.fillRect(-4, 10, 8, 16);
+              ctx.fillRect(-3, 8, 6, 12);
             }
             ctx.restore();
           }
@@ -481,12 +481,12 @@ export function buildSlides(w: Wrapped): Slide[] {
             ctx.scale(bp, bp);
             ctx.fillStyle = C.orange;
             ctx.beginPath();
-            ctx.arc(0, 0, 56, 0, Math.PI * 2);
+            ctx.arc(0, 0, 48, 0, Math.PI * 2);
             ctx.fill();
             ctx.fillStyle = C.ink;
             ctx.textAlign = "center";
-            font(ctx, 44, 800, FONT_DISPLAY);
-            ctx.fillText(`${n}×`, 0, 15);
+            font(ctx, 38, 800, FONT_DISPLAY);
+            ctx.fillText(`${n}×`, 0, 13);
             ctx.restore();
           }
           ctx.restore();
@@ -555,7 +555,7 @@ export function buildSlides(w: Wrapped): Slide[] {
 
   // 6. Genres
   if (meta && w.genres.length >= 2) {
-    const top = w.genres.slice(0, 6);
+    const top = w.genres.slice(0, 6).map((g) => ({ ...g, name: T.genre(g.name).charAt(0).toUpperCase() + T.genre(g.name).slice(1) }));
     S.push({
       id: "genres",
       duration: 6,
@@ -577,19 +577,27 @@ export function buildSlides(w: Wrapped): Slide[] {
     });
   }
 
-  // 7. Cast and crew: top director and top actor
+  // 7. Cast and crew: a full crew when the diary supports it, otherwise one favourite filmmaker
   {
-    const d0 = meta && w.directors[0]?.count >= 2 ? w.directors[0] : null;
-    const a0 = meta && w.actors[0]?.count >= 2 ? w.actors[0] : null;
-    if (d0 || a0) {
-      const body = d0 && a0 ? T.s_crew_both(d0.name, d0.count, a0.name, a0.count) : d0 ? T.s_crew_dir(d0.name, d0.count) : T.s_crew_actor(a0!.name, a0!.count);
-      const cards = [
-        d0 && { label: T.s_crew_director_label, r: d0, color: C.orange },
-        a0 && { label: T.s_crew_actor_label, r: a0, color: C.sky },
-      ].filter(Boolean) as { label: string; r: Ranked; color: string }[];
+    const ok = (r?: Ranked) => (meta && r && r.count >= 2 ? r : null);
+    const d0 = ok(w.directors[0]);
+    const wr0 = ok(w.writers[0]);
+    const dp0 = ok(w.dops[0]);
+    const cast = meta ? w.actors.filter((a) => a.count >= 2).slice(0, 4) : [];
+    const full = !!(d0 && wr0 && dp0 && cast.length >= 3);
+    const star = d0 ?? cast[0] ?? null;
+    if (star) {
+      const starRole = star === d0 ? T.s_role_director : T.s_role_actor;
+      const rated = star.films.filter((f) => f.rating != null);
+      const avg = rated.length ? fmtNum(rated.reduce((s, f) => s + f.rating!, 0) / rated.length, 1) : null;
+      const why = T.s_crew_why(star.count, star.films.length, avg);
+      const rows: [string, Ranked][] = full
+        ? [[T.s_role_writer, wr0!], [T.s_role_dop, dp0!], ...cast.map((c, i): [string, Ranked] => [i === 0 ? T.s_role_cast : "", c])]
+        : [];
+      const actorLine = !full && cast[0] && cast[0] !== star ? T.s_crew_also_actor(cast[0].name, cast[0].count) : null;
       S.push({
         id: "crew",
-        duration: 7.5,
+        duration: 8,
         draw(ctx, t) {
           bg(ctx, C.ink);
           blobs(ctx, t, [C.orange, C.sky], 7);
@@ -597,45 +605,75 @@ export function buildSlides(w: Wrapped): Slide[] {
           reveal(ctx, prog(t, 0.3), () => {
             ctx.textAlign = "left";
             ctx.fillStyle = C.cream;
-            font(ctx, 62, 800, FONT_DISPLAY);
-            textBlock(ctx, T.s_crew_title, PAD, 370, W - PAD * 2, 72, 3);
+            font(ctx, 60, 800, FONT_DISPLAY);
+            textBlock(ctx, full ? T.s_crew_title_full : T.s_crew_title_one, PAD, 370, W - PAD * 2, 70, 3);
           });
-          const ch = 400;
-          cards.forEach((c, i) => {
-            const p = prog(t, 0.9 + i * 0.6, 0.7);
-            reveal(ctx, p, () => {
-              const y = 620 + i * (ch + 40);
-              ctx.fillStyle = "rgba(255,246,224,0.07)";
-              rrect(ctx, PAD, y, W - PAD * 2, ch, 32);
-              ctx.fill();
-              ctx.fillStyle = c.color;
-              ctx.fillRect(PAD, y + 40, 10, 80);
-              ctx.textAlign = "left";
-              font(ctx, 30, 700, FONT_BODY);
-              ctx.fillText(c.label.toUpperCase(), PAD + 40, y + 70);
-              ctx.fillStyle = C.cream;
-              fitSize(ctx, c.r.name, W - PAD * 2 - 80, 76, 800);
-              ctx.fillText(c.r.name, PAD + 40, y + 150);
-              font(ctx, 34, 600, FONT_BODY);
-              ctx.fillStyle = c.color;
-              ctx.fillText(T.s_crew_films(c.r.count), PAD + 40, y + 205);
-              c.r.films.slice(0, 5).forEach((f, k) => {
-                const pp = easeBack(prog(t, 1.3 + i * 0.6 + k * 0.1, 0.5));
-                if (pp <= 0) return;
-                ctx.save();
-                ctx.translate(PAD + 40 + k * 120 + 50, y + 240 + 75);
-                ctx.scale(pp, pp);
-                poster(ctx, f, -50, -75, 100, { shadow: false });
-                ctx.restore();
-              });
-            });
+          // The first name gets the big card, with the reason it came first.
+          const cy = 580;
+          const ch = 610;
+          reveal(ctx, prog(t, 0.8, 0.7), () => {
+            ctx.fillStyle = "rgba(255,246,224,0.08)";
+            rrect(ctx, PAD - 20, cy, W - PAD * 2 + 40, ch, 32);
+            ctx.fill();
+            ctx.fillStyle = C.orange;
+            ctx.fillRect(PAD - 20, cy + 40, 10, 90);
+            ctx.textAlign = "left";
+            font(ctx, 30, 700, FONT_BODY);
+            ctx.fillText(`${starRole.toUpperCase()} · #1`, PAD + 20, cy + 70);
+            ctx.fillStyle = C.cream;
+            fitSize(ctx, star.name, W - PAD * 2 - 40, 88, 800);
+            ctx.fillText(star.name, PAD + 20, cy + 160);
+            font(ctx, 34, 600, FONT_BODY);
+            ctx.fillStyle = C.orange;
+            ctx.fillText(T.s_crew_views(star.count), PAD + 20, cy + 215);
           });
-          reveal(ctx, prog(t, 2.4), () => {
+          star.films.slice(0, 5).forEach((f, k) => {
+            const pp = easeBack(prog(t, 1.2 + k * 0.1, 0.5));
+            if (pp <= 0) return;
+            ctx.save();
+            ctx.translate(PAD + 20 + k * 150 + 65, cy + 250 + 97);
+            ctx.scale(pp, pp);
+            poster(ctx, f, -65, -97, 130, { shadow: false });
+            ctx.restore();
+          });
+          reveal(ctx, prog(t, 1.8), () => {
             ctx.textAlign = "left";
             ctx.fillStyle = C.cream;
-            font(ctx, 36, 500, FONT_BODY);
-            textBlock(ctx, body, PAD, 620 + cards.length * (ch + 40) + 50, W - PAD * 2, 48, 6);
+            font(ctx, 32, 500, FONT_BODY);
+            textBlock(ctx, why, PAD + 20, cy + 500, W - PAD * 2 - 40, 44, 2);
           });
+          if (full) {
+            const ry = cy + ch + 70;
+            rows.forEach(([label, r], i) =>
+              reveal(ctx, prog(t, 2.4 + i * 0.2), () => {
+                const y = ry + i * 74;
+                ctx.textAlign = "left";
+                ctx.fillStyle = C.sky;
+                font(ctx, 26, 700, FONT_BODY);
+                if (label) ctx.fillText(label.toUpperCase(), PAD, y);
+                ctx.fillStyle = C.cream;
+                font(ctx, 44, 800, FONT_DISPLAY);
+                ctx.fillText(ellipsize(ctx, r.name, W - PAD * 2 - 420), PAD + 300, y);
+                ctx.textAlign = "right";
+                font(ctx, 30, 600, FONT_BODY);
+                ctx.globalAlpha *= 0.7;
+                ctx.fillText(`${r.count}×`, W - PAD, y);
+              }),
+            );
+            reveal(ctx, prog(t, 3.8), () => {
+              ctx.textAlign = "left";
+              ctx.fillStyle = C.orange;
+              font(ctx, 34, 700, FONT_BODY);
+              ctx.fillText(T.s_crew_outro, PAD, ry + rows.length * 74 + 20);
+            });
+          } else if (actorLine) {
+            reveal(ctx, prog(t, 2.4), () => {
+              ctx.textAlign = "left";
+              ctx.fillStyle = C.cream;
+              font(ctx, 40, 600, FONT_BODY);
+              textBlock(ctx, actorLine, PAD, cy + ch + 110, W - PAD * 2, 54, 4);
+            });
+          }
           chrome(ctx, w, C.cream);
           grain(ctx, t);
         },
@@ -643,124 +681,197 @@ export function buildSlides(w: Wrapped): Slide[] {
     }
   }
 
-  // 9. Film age: median release year vs. now, and the favourite decade
-  if (w.decades.length && w.filmAge != null && w.favDecade != null) {
-    const fresh = w.thisYearShare >= 0.5;
-    const age = w.filmAge;
-    const title = fresh ? T.s_age_fresh_title : T.s_age_title(w.favDecade);
-    const body = fresh ? T.s_age_fresh(Math.round(w.thisYearShare * 100)) : age >= 15 ? T.s_age_old(age) : T.s_age_mid(age);
+  // 9. Time machine: the current year vs. the decade you actually watched
+  if (w.decades.length && w.favDecade != null) {
+    const present = w.favDecade === Math.floor(w.year / 10) * 10;
+    const fav = w.favDecade;
+    const o = w.oldest;
+    const oy = o ? (o.film?.year ?? o.year) : null;
+    const ot = o ? (o.film?.title ?? o.title) : null;
+    const pct = (x: number) => Math.round(x * 100);
+    const line2 = present ? T.s_age_present : T.s_age_past(fav);
+    const body = present
+      ? T.s_age_present_body(pct(w.thisYearShare), pct(w.recentShare), oy && oy < w.year - 4 ? ot : null, oy)
+      : T.s_age_past_body(pct(w.favDecadeShare), ot!, oy!, w.year - oy!);
     S.push({
       id: "filmage",
-      duration: 7,
+      duration: 7.5,
       draw(ctx, t) {
         bg(ctx, C.cream);
         kicker(ctx, T.s_age_kicker, t, C.ink);
         reveal(ctx, prog(t, 0.3), () => {
           ctx.textAlign = "left";
           ctx.fillStyle = C.ink;
-          font(ctx, 62, 800, FONT_DISPLAY);
-          textBlock(ctx, title, PAD, 370, W - PAD * 2, 72, 3);
+          font(ctx, 60, 800, FONT_DISPLAY);
+          ctx.fillText(T.s_age_now(w.year), PAD, 380);
         });
-        ctx.textAlign = "left";
-        ctx.fillStyle = C.orange;
-        font(ctx, 300, 800, FONT_DISPLAY);
-        const shown = String(countUp(t, 0.8, 1.4, age));
-        ctx.fillText(shown, PAD - 10, 880);
-        const nw = ctx.measureText(shown).width;
-        reveal(ctx, prog(t, 1.6), () => {
+        reveal(ctx, prog(t, 0.6), () => {
+          ctx.textAlign = "left";
           ctx.fillStyle = C.ink;
-          font(ctx, 72, 800, FONT_DISPLAY);
-          ctx.fillText(T.s_age_unit, PAD + nw + 10, 880);
-          font(ctx, 32, 600, FONT_BODY);
-          ctx.fillText(T.s_age_label, PAD + nw + 14, 820 - 90);
+          font(ctx, 280, 800, FONT_DISPLAY);
+          ctx.fillText(String(w.year), PAD - 10, 650);
+          if (!present) {
+            const sp = easeInOut(prog(t, 1.3, 0.5));
+            const yw = ctx.measureText(String(w.year)).width;
+            ctx.fillStyle = C.orange;
+            ctx.save();
+            ctx.translate(PAD - 20, 560);
+            ctx.rotate(-0.06);
+            ctx.fillRect(0, 0, (yw + 20) * sp, 26);
+            ctx.restore();
+          }
+        });
+        reveal(ctx, prog(t, 1.9), () => {
+          ctx.textAlign = "left";
+          ctx.fillStyle = C.ink;
+          font(ctx, 58, 800, FONT_DISPLAY);
+          textBlock(ctx, line2, PAD, 760, W - PAD * 2, 68, 2);
+          if (!present) {
+            ctx.fillStyle = C.orange;
+            const label = T.s_age_decade(fav);
+            fitSize(ctx, label, W - PAD * 2, 150, 800);
+            ctx.fillText(label, PAD - 6, 1020);
+          }
         });
         const ds = w.decades.slice(-8);
         const max = Math.max(...ds.map((d) => d.count));
-        const rowH = Math.min(62, 440 / ds.length);
+        const rowH = Math.min(54, 400 / ds.length);
+        const by = present ? 920 : 1090;
         ds.forEach((d, i) => {
-          const p = easeOut(prog(t, 1.2 + i * 0.08, 0.7));
-          const y = 950 + i * rowH;
+          const p = easeOut(prog(t, 2.3 + i * 0.08, 0.7));
+          const y = by + i * rowH;
           ctx.globalAlpha = clamp(p * 2);
           ctx.textAlign = "left";
           ctx.fillStyle = C.ink;
-          font(ctx, Math.min(32, rowH * 0.55), 800, FONT_DISPLAY);
+          font(ctx, Math.min(30, rowH * 0.55), 800, FONT_DISPLAY);
           ctx.fillText(`${d.decade}s`, PAD, y + rowH * 0.66);
-          ctx.fillStyle = d.decade === w.favDecade ? C.orange : C.ink;
+          ctx.fillStyle = d.decade === fav ? C.orange : "rgba(13,14,18,0.75)";
           rrect(ctx, PAD + 140, y + rowH * 0.2, Math.max(10, (W - PAD * 2 - 230) * (d.count / max) * p), rowH * 0.56, rowH * 0.28);
           ctx.fill();
           ctx.fillStyle = C.ink;
-          font(ctx, Math.min(28, rowH * 0.45), 700, FONT_BODY);
+          font(ctx, Math.min(26, rowH * 0.45), 700, FONT_BODY);
           ctx.textAlign = "right";
           ctx.fillText(String(d.count), W - PAD, y + rowH * 0.66);
           ctx.globalAlpha = 1;
         });
-        reveal(ctx, prog(t, 2.4), () => {
+        reveal(ctx, prog(t, 3.0), () => {
           ctx.textAlign = "left";
           ctx.fillStyle = C.ink;
-          font(ctx, 38, 500, FONT_BODY);
-          textBlock(ctx, body, PAD, 950 + ds.length * rowH + 90, W - PAD * 2, 52, 5);
+          font(ctx, 36, 500, FONT_BODY);
+          textBlock(ctx, body, PAD, by + ds.length * rowH + 80, W - PAD * 2, 50, 5);
         });
         chrome(ctx, w, C.ink);
       },
     });
   }
 
-  // 10. World
+  // 10. Passport: country stamps, languages
   if (meta && w.countries.length >= 2) {
-    const top = w.countries.slice(0, 5);
+    const stampsData = w.countries.slice(0, 6);
+    const top = w.countries[0];
+    const other = w.languages.find((l) => l.name !== "English") ?? null;
+    const body = T.s_world_body(
+      T.country(top.name),
+      top.count,
+      w.languages.length,
+      other ? T.language(other.name) : null,
+      other?.count ?? 0,
+      w.languageCoverage >= 0.5 ? Math.round(w.nonEnglish * 100) : null,
+    );
+    const INKS = ["#c0392b", "#1f4e9c", "#2e7d4f", "#7b3fa0", "#b5651d", "#0f6b78"];
+    const jit = (i: number, k: number) => (Math.abs(Math.sin(i * 91.7 + k * 13.3) * 4375.85) % 1) - 0.5;
     S.push({
       id: "world",
-      duration: 6,
+      duration: 7.5,
       draw(ctx, t) {
-        bg(ctx, C.sky);
-        blobs(ctx, t, [C.mint, C.violet], 10);
-        kicker(ctx, T.s_world_kicker, t, C.ink);
-        // Orbiting globe rings.
+        bg(ctx, "#14213d");
+        blobs(ctx, t, [C.sky, C.violet], 10);
+        kicker(ctx, T.s_world_kicker, t, C.sky);
+        reveal(ctx, prog(t, 0.3), () => {
+          ctx.textAlign = "left";
+          ctx.fillStyle = C.cream;
+          font(ctx, 60, 800, FONT_DISPLAY);
+          textBlock(ctx, T.s_world_title(w.countries.length), PAD, 370, W - PAD * 2, 70, 3);
+        });
+        // Passport page.
+        const px = PAD - 30, py = 560, pw = W - PAD * 2 + 60, ph = 780;
+        const pp = easeOut(prog(t, 0.6, 0.7));
         ctx.save();
-        ctx.translate(W / 2, 640);
-        ctx.strokeStyle = C.ink;
-        ctx.lineWidth = 6;
-        const gp = easeOut(prog(t, 0.2, 1.2));
-        ctx.beginPath();
-        ctx.arc(0, 0, 230 * gp, 0, Math.PI * 2);
-        ctx.stroke();
-        for (let i = 0; i < 4; i++) {
+        ctx.translate(0, (1 - pp) * 300);
+        ctx.globalAlpha = pp;
+        ctx.fillStyle = "#f3ecd9";
+        rrect(ctx, px, py, pw, ph, 24);
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = "rgba(31,78,156,0.12)";
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 18; k++) {
           ctx.beginPath();
-          const rx = Math.abs(230 * Math.cos(t * 0.6 + (i * Math.PI) / 4)) * gp;
-          ctx.ellipse(0, 0, rx, 230 * gp, 0, 0, Math.PI * 2);
+          for (let x = 0; x <= pw; x += 12) {
+            const y = py + 40 + k * 44 + Math.sin(x / 60 + k) * 10;
+            if (x) ctx.lineTo(px + x, y);
+            else ctx.moveTo(px, y);
+          }
           ctx.stroke();
         }
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 230 * gp, 80 * gp, 0, 0, Math.PI * 2);
-        ctx.stroke();
         ctx.restore();
-        const stats = [
-          { n: w.countries.length, l: T.s_world_countries, x: PAD },
-          { n: w.languages.length, l: T.s_world_languages, x: W / 2 + 20 },
-        ];
-        stats.forEach((s, i) =>
-          reveal(ctx, prog(t, 0.8 + i * 0.3), () => {
-            ctx.textAlign = "left";
-            ctx.fillStyle = C.ink;
-            font(ctx, 170, 800, FONT_DISPLAY);
-            ctx.fillText(String(countUp(t, 0.8, 1.2, s.n)), s.x, 1080);
-            font(ctx, 44, 700, FONT_BODY);
-            ctx.fillText(s.l, s.x + 6, 1140);
-          }),
-        );
-        top.forEach((c, i) =>
-          reveal(ctx, prog(t, 1.8 + i * 0.15), () => {
-            const y = 1260 + i * 86;
-            ctx.textAlign = "left";
-            ctx.fillStyle = C.ink;
-            font(ctx, 48, 800, FONT_DISPLAY);
-            ctx.fillText(ellipsize(ctx, c.name, W - PAD * 2 - 160), PAD, y);
-            font(ctx, 40, 700, FONT_BODY);
-            ctx.textAlign = "right";
-            ctx.fillText(String(c.count), W - PAD, y);
-          }),
-        );
-        chrome(ctx, w, C.ink);
+        ctx.fillStyle = "rgba(13,14,18,0.55)";
+        font(ctx, 24, 700, FONT_BODY);
+        ctx.textAlign = "right";
+        ctx.fillText(T.s_passport, px + pw - 40, py + 50);
+        ctx.textAlign = "left";
+        ctx.fillText(`${w.year}`, px + 40, py + 50);
+        ctx.restore();
+        // Stamps land with a thump.
+        stampsData.forEach((c, i) => {
+          const sp = prog(t, 1.2 + i * 0.35, 0.35);
+          if (sp <= 0 || pp < 1) return;
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          const cx = px + pw * (0.2 + col * 0.3) + jit(i, 1) * 40;
+          const cy = py + 250 + row * 300 + jit(i, 2) * 40;
+          const s = 1 + (1 - easeOut(sp)) * 0.8;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(jit(i, 3) * 0.6);
+          ctx.scale(s, s);
+          ctx.globalAlpha = 0.85 * easeOut(sp);
+          ctx.strokeStyle = ctx.fillStyle = INKS[i % INKS.length];
+          ctx.lineWidth = 6;
+          const name = T.country(c.name).toUpperCase();
+          if (i % 2 === 0) {
+            ctx.beginPath();
+            ctx.arc(0, 0, 118, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, 100, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            rrect(ctx, -135, -90, 270, 180, 14);
+            ctx.stroke();
+            ctx.lineWidth = 3;
+            rrect(ctx, -120, -75, 240, 150, 8);
+            ctx.stroke();
+          }
+          ctx.textAlign = "center";
+          fitSize(ctx, name, 190, 40, 800);
+          ctx.fillText(name, 0, 4);
+          font(ctx, 26, 700, FONT_BODY);
+          ctx.fillText(T.s_world_stamp_unit(c.count), 0, 46);
+          font(ctx, 20, 700, FONT_BODY);
+          ctx.fillText("★ ★ ★", 0, -44);
+          ctx.restore();
+        });
+        reveal(ctx, prog(t, 3.4), () => {
+          ctx.textAlign = "left";
+          ctx.fillStyle = C.cream;
+          font(ctx, 36, 500, FONT_BODY);
+          textBlock(ctx, body, PAD, py + ph + 80, W - PAD * 2, 50, 7);
+        });
+        chrome(ctx, w, C.cream);
+        grain(ctx, t);
       },
     });
   }
@@ -847,14 +958,20 @@ export function buildSlides(w: Wrapped): Slide[] {
         bg(ctx, C.orange);
         blobs(ctx, t, [C.pink, C.lemon], 12);
         kicker(ctx, T.s_fav_kicker, t, C.ink);
+        reveal(ctx, prog(t, 0.3), () => {
+          ctx.textAlign = "left";
+          ctx.fillStyle = C.ink;
+          font(ctx, 32, 600, FONT_BODY);
+          textBlock(ctx, T.s_fav_sub, PAD, 345, W - PAD * 2, 40, 2);
+        });
         const cols = 3;
         const gap = 36;
         const rows = Math.ceil(favs.length / cols);
-        const avail = 1700 - 360 - (rows - 1) * (gap + 60) - 60;
+        const avail = 1700 - 430 - (rows - 1) * (gap + 60) - 60;
         const pw = Math.min((W - PAD * 2 - gap * (cols - 1)) / cols, avail / rows / 1.5);
         const x0 = (W - (pw * cols + gap * (cols - 1))) / 2;
         const gridH = rows * pw * 1.5 + (rows - 1) * (gap + 60);
-        const y0 = 360 + Math.max(0, (1380 - gridH) / 2);
+        const y0 = 430 + Math.max(0, (1310 - gridH) / 2);
         favs.forEach((f, i) => {
           const p = easeBack(prog(t, 0.4 + i * 0.15, 0.7));
           if (p <= 0) return;
@@ -881,156 +998,132 @@ export function buildSlides(w: Wrapped): Slide[] {
     });
   }
 
-  // 12b. A review on a billboard
+  // 12b. A review on the front page of a newspaper
   if (w.reviewPicks.length) {
-    const picks = w.reviewPicks;
+    const readable = w.reviewPicks.filter((r) => r.text.length <= 700);
+    const longMode = readable.length === 0;
+    const picks = longMode ? [...w.reviewPicks].sort((a, b) => b.text.length - a.text.length) : readable;
     let pick = 0;
     let seed = 7;
-    const quoteOf = (text: string) => {
-      if (text.length <= 300) return text;
-      const cut = text.slice(0, 290);
-      return cut.slice(0, cut.lastIndexOf(" ")) + "…";
-    };
-    // Deterministic skyline so playback and export match.
-    const buildings = Array.from({ length: 14 }, (_, i) => {
-      const r = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
-      return { x: i * 80 - 20, w: 70 + r * 40, h: 160 + r * 240, lit: r };
-    });
+    const BODY_FONT = "Georgia, 'Times New Roman', serif";
     S.push({
       id: "review",
-      duration: 9,
-      shuffle: () => {
-        // Hop to a random other review (the first pick is the most billboard-worthy).
-        seed = (seed * 16807) % 2147483647;
-        pick = (pick + 1 + (seed % Math.max(1, picks.length - 1))) % picks.length;
-      },
+      duration: 9.5,
+      shuffle:
+        !longMode && picks.length > 1
+          ? () => {
+              seed = (seed * 16807) % 2147483647;
+              pick = (pick + 1 + (seed % Math.max(1, picks.length - 1))) % picks.length;
+            }
+          : undefined,
       draw(ctx, t) {
         const r = picks[pick];
-        // Dusk sky.
-        const sky = ctx.createLinearGradient(0, 0, 0, 1500);
-        sky.addColorStop(0, "#15123a");
-        sky.addColorStop(0.6, "#5b2a6e");
-        sky.addColorStop(1, "#ff8a5c");
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = "rgba(255,246,224,0.7)";
-        for (let i = 0; i < 40; i++) {
-          const sx = (i * 263) % W;
-          const sy = (i * 151) % 700;
-          const tw = 0.5 + 0.5 * Math.sin(t * 2 + i);
-          ctx.globalAlpha = 0.3 + 0.5 * tw;
-          ctx.fillRect(sx, sy, 3, 3);
-        }
-        ctx.globalAlpha = 1;
-        kicker(ctx, T.s_review_kicker, t, C.cream, 170);
-        // Skyline.
-        for (const b of buildings) {
-          ctx.fillStyle = "#1b1433";
-          ctx.fillRect(b.x, 1500 - b.h, b.w, b.h);
-          ctx.fillStyle = C.lemon;
-          for (let wy = 1500 - b.h + 20; wy < 1480; wy += 40)
-            for (let wx = b.x + 12; wx < b.x + b.w - 16; wx += 26)
-              if (Math.sin(wx * 7 + wy * 3 + b.lit * 50) > 0.55) {
-                ctx.globalAlpha = 0.55;
-                ctx.fillRect(wx, wy, 10, 14);
-              }
-          ctx.globalAlpha = 1;
-        }
-        // Street with moving lane marks.
-        ctx.fillStyle = C.ink;
-        ctx.fillRect(0, 1500, W, H - 1500);
-        ctx.fillStyle = "rgba(255,246,224,0.35)";
-        const off = (t * 220) % 160;
-        for (let x = -160 + off; x < W; x += 160) ctx.fillRect(x, 1590, 80, 10);
-        // Posts and catwalk.
-        ctx.fillStyle = "#26222f";
-        ctx.fillRect(300, 1140, 40, 360);
-        ctx.fillRect(740, 1140, 40, 360);
-        ctx.fillRect(60, 1130, W - 120, 18);
-        ctx.strokeStyle = "#26222f";
-        ctx.lineWidth = 4;
-        for (let x = 70; x < W - 60; x += 40) {
-          ctx.beginPath();
-          ctx.moveTo(x, 1130);
-          ctx.lineTo(x, 1090);
-          ctx.stroke();
-        }
-        // Frame.
-        const bx = 70, by = 290, bw = W - 140, bh = 800;
-        ctx.fillStyle = "#26222f";
-        rrect(ctx, bx - 16, by - 16, bw + 32, bh + 32, 10);
-        ctx.fill();
-        // Paper pasted in strips, wheat-paste style.
-        const strips = 4;
-        const sw = bw / strips;
+        bg(ctx, "#2a2521");
+        const px = 50, py = 140, pw = W - 100, ph = 1520;
+        const ip = easeOut(prog(t, 0, 0.9));
         ctx.save();
-        ctx.beginPath();
-        for (let i = 0; i < strips; i++) {
-          const sp = easeInOut(prog(t, 0.4 + i * 0.25, 0.45));
-          ctx.rect(bx + i * sw, by, sw + 1, bh * sp);
-        }
-        ctx.clip();
-        ctx.fillStyle = C.cream;
-        ctx.fillRect(bx, by, bw, bh);
-        ctx.fillStyle = C.orange;
-        ctx.fillRect(bx, by + bh - 70, bw, 70);
-        // Poster content.
+        ctx.translate(W / 2, py + ph / 2 + (1 - ip) * 1400);
+        ctx.rotate(-0.012 - (1 - ip) * 0.2);
+        ctx.translate(-W / 2, -(py + ph / 2));
+        ctx.shadowColor = "rgba(0,0,0,0.5)";
+        ctx.shadowBlur = 40;
+        ctx.fillStyle = "#efe8d6";
+        ctx.fillRect(px, py, pw, ph);
+        ctx.shadowColor = "transparent";
+        const L = px + 60;
+        const R = px + pw - 60;
+        const cw = R - L;
+        ctx.fillStyle = C.ink;
+        ctx.textAlign = "center";
+        fitSize(ctx, T.s_review_masthead, cw, 110, 900, FONT_SERIF);
+        ctx.fillText(T.s_review_masthead, W / 2, py + 150);
+        ctx.fillRect(L, py + 180, cw, 5);
+        ctx.fillRect(L, py + 192, cw, 2);
+        font(ctx, 24, 600, FONT_BODY);
+        ctx.fillText(T.s_review_dateline(T.fmtDate(r.date), w.year).toUpperCase(), W / 2, py + 232);
+        ctx.fillRect(L, py + 252, cw, 2);
         ctx.textAlign = "left";
-        ctx.fillStyle = C.ink;
-        font(ctx, 26, 700, FONT_BODY);
-        ctx.fillText("A YEAR IN MOVIES PRESENTS", bx + 60, by + 70);
-        if (r.rating) stars(ctx, r.rating, bx + 60, by + 130, 48, C.orange);
-        const quote = T.quote(quoteOf(r.text));
-        const maxW = bw - 120;
-        const maxH = bh - 330;
-        let size = 84;
-        let lines: string[] = [];
-        for (; size >= 34; size -= 4) {
-          font(ctx, size, 900, FONT_SERIF);
-          ctx.font = `italic 900 ${size}px ${FONT_SERIF}`;
-          lines = wrap(ctx, quote, maxW);
-          if (lines.length * size * 1.12 <= maxH) break;
+        let y = py + 340;
+        if (longMode) {
+          font(ctx, 72, 900, FONT_SERIF);
+          y = textBlock(ctx, T.s_review_long_title, L, y, cw, 80, 3);
+          font(ctx, 40, 600, FONT_BODY);
+          y = textBlock(ctx, T.s_review_long_sub(fmtNum(w.reviewChars)), L, y + 10, cw, 52, 2) + 30;
+        } else {
+          const film = `${r.title}${r.year ? ` (${r.year})` : ""}`;
+          font(ctx, 76, 900, FONT_SERIF);
+          y = textBlock(ctx, film, L, y, cw, 84, 2);
+          if (r.rating) stars(ctx, r.rating, L, y + 10, 46, C.orange);
+          font(ctx, 28, 700, FONT_BODY);
+          ctx.fillStyle = C.ink;
+          ctx.textAlign = "right";
+          ctx.fillText(T.s_review_byline(w.profile.username), R, y + 6);
+          ctx.textAlign = "left";
+          y += 70;
         }
-        ctx.font = `italic 900 ${size}px ${FONT_SERIF}`;
-        ctx.fillStyle = C.ink;
-        const qy = by + 200 + size;
-        lines.forEach((l, i) => ctx.fillText(l, bx + 60, qy + i * size * 1.12));
-        font(ctx, 30, 700, FONT_BODY);
-        ctx.fillStyle = C.ink;
-        const film = `${r.title}${r.year ? ` (${r.year})` : ""}`;
-        ctx.fillText(ellipsize(ctx, T.s_review_by(w.profile.username, film), maxW), bx + 60, by + bh - 110);
-        ctx.fillStyle = C.ink;
-        font(ctx, 28, 800, FONT_BODY);
-        ctx.fillText(T.fmtDate(r.date).toUpperCase(), bx + 60, by + bh - 24);
-        // Paste seams.
-        ctx.fillStyle = "rgba(13,14,18,0.08)";
-        for (let i = 1; i < strips; i++) ctx.fillRect(bx + i * sw - 1, by, 2, bh);
-        ctx.restore();
-        // Lamps switching on with a flicker.
-        const on = t > 2.0 && !(t > 2.1 && t < 2.2) ? 1 : 0;
-        for (const lx of [250, 540, 830]) {
-          ctx.fillStyle = "#26222f";
-          ctx.fillRect(lx - 4, by - 60, 8, 50);
-          ctx.fillRect(lx - 30, by - 70, 60, 16);
-          if (on) {
-            const g = ctx.createRadialGradient(lx, by - 50, 10, lx, by + 260, 420);
-            g.addColorStop(0, "rgba(255,246,200,0.35)");
-            g.addColorStop(1, "rgba(255,246,200,0)");
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.moveTo(lx - 20, by - 55);
-            ctx.lineTo(lx + 20, by - 55);
-            ctx.lineTo(lx + 260, by + 520);
-            ctx.lineTo(lx - 260, by + 520);
-            ctx.fill();
+        ctx.fillRect(L, y - 20, cw, 2);
+        // Two columns of body text, shrinking until it fits; otherwise cut with a jump line.
+        const statsTop = py + ph - 290;
+        const colGap = 44;
+        const colW = (cw - colGap) / 2;
+        const colH = statsTop - y - 40;
+        const text = longMode ? r.text : T.quote(r.text);
+        // Short reviews get one wide column in a larger size; long ones get two columns.
+        let size = 56;
+        let lines: string[] = [];
+        let perCol = 0;
+        let ncol = 1;
+        for (; size >= 36; size -= 2) {
+          ctx.font = `italic 400 ${size}px ${BODY_FONT}`;
+          lines = wrap(ctx, text, cw);
+          perCol = Math.floor(colH / (size * 1.32));
+          if (lines.length <= perCol) break;
+        }
+        if (lines.length > perCol) {
+          ncol = 2;
+          // A long piece stays readable and gets cut with a jump line instead of shrinking.
+          for (size = 36; size >= (longMode ? 32 : 24); size -= 2) {
+            ctx.font = `400 ${size}px ${BODY_FONT}`;
+            lines = wrap(ctx, text, colW);
+            perCol = Math.floor(colH / (size * 1.32));
+            if (lines.length <= perCol * 2) break;
           }
         }
-        reveal(ctx, prog(t, 2.4), () => {
-          ctx.textAlign = "center";
-          ctx.fillStyle = C.cream;
-          font(ctx, 40, 700, FONT_BODY);
-          ctx.fillText(T.s_review_stats(w.reviews, fmtNum(w.reviewWords)), W / 2, 1720);
+        ctx.font = `${ncol === 1 ? "italic " : ""}400 ${size}px ${BODY_FONT}`;
+        if (lines.length > perCol * ncol) {
+          lines = lines.slice(0, perCol * ncol);
+          const tail = longMode ? T.s_review_cont : "…";
+          lines[lines.length - 1] = ellipsize(ctx, lines[lines.length - 1] + " " + tail, colW);
+          if (longMode) lines[lines.length - 1] = T.s_review_cont;
+        }
+        const shown = Math.floor(lines.length * easeInOut(prog(t, 0.9, 2.2)));
+        ctx.fillStyle = C.ink;
+        lines.slice(0, Math.max(shown, 0)).forEach((l, i) => {
+          const c = Math.floor(i / perCol);
+          ctx.fillText(l, L + c * (colW + colGap), y + size * 0.9 + (i % perCol) * size * 1.32);
         });
+        if (ncol === 2) ctx.fillRect(L + colW + colGap / 2 - 1, y, 2, Math.min(lines.length, perCol) * size * 1.32 + 10);
+        // Big numbers at the foot of the page.
+        ctx.fillRect(L, statsTop, cw, 5);
+        const cells = [
+          { v: fmtNum(w.reviews), l: T.s_review_n },
+          { v: fmtNum(w.reviewWords), l: T.s_review_words },
+          { v: fmtNum(w.reviewChars), l: T.s_review_chars },
+        ];
+        cells.forEach((c, i) =>
+          reveal(ctx, prog(t, 3.0 + i * 0.25), () => {
+            const x = L + (i * cw) / 3;
+            ctx.textAlign = "left";
+            ctx.fillStyle = C.ink;
+            fitSize(ctx, c.v, cw / 3 - 24, 110, 800);
+            ctx.fillText(c.v, x, statsTop + 150);
+            font(ctx, 34, 700, FONT_BODY);
+            ctx.fillStyle = C.orange;
+            ctx.fillText(c.l.toUpperCase(), x + 4, statsTop + 210);
+          }),
+        );
+        ctx.restore();
+        kicker(ctx, T.s_review_kicker, t, C.cream, 90);
         chrome(ctx, w, C.cream);
         grain(ctx, t);
       },
@@ -1103,72 +1196,82 @@ export function buildSlides(w: Wrapped): Slide[] {
     });
   }
 
-  // 13b. Watchlist
+  // 13b. Watchlist: total, new this year, first-time watches, and the verdict
   if (w.watchlist && w.watchlist.count > 0) {
     const wl = w.watchlist;
+    const first = w.firstWatches;
+    const pace = first > 0 ? wl.count / first : null;
+    const verdict =
+      pace == null
+        ? ""
+        : wl.addedThisYear > first
+          ? T.s_watchlist_growing(fmtNum(pace, 1))
+          : pace < 1
+            ? T.s_watchlist_soon
+            : T.s_watchlist_years(fmtNum(pace, 1));
+    const tickets = [
+      { n: wl.count, l: T.s_watchlist_total, c: C.orange },
+      { n: wl.addedThisYear, l: T.s_watchlist_new, c: C.pink },
+      { n: first, l: T.s_watchlist_first, c: C.sky },
+    ];
     S.push({
       id: "watchlist",
-      duration: 6.5,
+      duration: 8,
       draw(ctx, t) {
         bg(ctx, C.mint);
         kicker(ctx, T.s_watchlist_kicker, t, C.ink);
-        // Ticket roll unspooling across the slide.
-        ctx.save();
-        ctx.translate(W / 2, 640);
-        ctx.rotate(-0.08);
-        const tw = 300;
-        const roll = (t * 90) % tw;
-        for (let x = -W - tw + roll; x < W; x += tw) {
-          ctx.fillStyle = C.orange;
-          rrect(ctx, x, -80, tw - 14, 160, 12);
-          ctx.fill();
-          ctx.fillStyle = C.mint;
-          ctx.beginPath();
-          ctx.arc(x - 7, 0, 22, 0, Math.PI * 2);
-          ctx.arc(x + tw - 7, 0, 22, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = C.ink;
-          ctx.textAlign = "center";
-          font(ctx, 34, 800, FONT_DISPLAY);
-          ctx.fillText("ADMIT ONE", x + tw / 2 - 7, 12);
-        }
-        ctx.restore();
         reveal(ctx, prog(t, 0.3), () => {
           ctx.textAlign = "left";
           ctx.fillStyle = C.ink;
           font(ctx, 62, 800, FONT_DISPLAY);
           textBlock(ctx, T.s_watchlist_title, PAD, 370, W - PAD * 2, 72, 2);
         });
-        const big = wl.addedThisYear > 0 ? wl.addedThisYear : wl.count;
-        ctx.textAlign = "left";
-        ctx.fillStyle = C.ink;
-        font(ctx, 240, 800, FONT_DISPLAY);
-        ctx.fillText(fmtNum(countUp(t, 0.6, 1.6, big)), PAD - 8, 980);
-        reveal(ctx, prog(t, 1.2), () => {
-          font(ctx, 44, 800, FONT_DISPLAY);
+        tickets.forEach((tk, i) => {
+          const p = easeOut(prog(t, 0.8 + i * 0.4, 0.7));
+          if (p <= 0) return;
+          const y = 560 + i * 210;
+          const x = PAD + (1 - p) * -W;
+          const tw = W - PAD * 2;
+          ctx.save();
+          ctx.fillStyle = tk.c;
+          rrect(ctx, x, y, tw, 180, 14);
+          ctx.fill();
+          ctx.fillStyle = C.mint;
+          ctx.beginPath();
+          ctx.arc(x, y + 90, 26, 0, Math.PI * 2);
+          ctx.arc(x + tw, y + 90, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.setLineDash([10, 10]);
+          ctx.strokeStyle = "rgba(13,14,18,0.35)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(x + 330, y + 18);
+          ctx.lineTo(x + 330, y + 162);
+          ctx.stroke();
+          ctx.setLineDash([]);
           ctx.fillStyle = C.ink;
-          ctx.fillText(wl.addedThisYear > 0 ? T.s_watchlist_big_added : T.s_watchlist_big_total, PAD, 1050);
+          ctx.textAlign = "center";
+          const v = fmtNum(countUp(t, 0.8 + i * 0.4, 1.2, tk.n));
+          fitSize(ctx, v, 280, 120, 800);
+          ctx.fillText(v, x + 170, y + 130);
+          ctx.textAlign = "left";
+          font(ctx, 38, 700, FONT_BODY);
+          textBlock(ctx, tk.l, x + 370, y + 80, tw - 410, 46, 2);
+          ctx.restore();
         });
-        reveal(ctx, prog(t, 2.0), () => {
+        reveal(ctx, prog(t, 2.4), () => {
+          ctx.textAlign = "left";
+          ctx.fillStyle = C.ink;
           font(ctx, 36, 500, FONT_BODY);
-          ctx.fillStyle = C.ink;
-          const body = wl.addedThisYear > 0 ? T.s_watchlist_added(wl.addedThisYear) : T.s_watchlist_none(wl.count);
-          const pace =
-            wl.yearsToFinish < 1
-              ? T.s_watchlist_pace_m(Math.max(1, Math.round(wl.yearsToFinish * 12)))
-              : T.s_watchlist_pace(fmtNum(wl.yearsToFinish, 1));
-          textBlock(ctx, `${body} ${wl.addedThisYear > 0 ? `${fmtNum(wl.count)} ${T.s_watchlist_big_total}. ` : ""}${pace}`, PAD, 1140, W - PAD * 2, 48, 7);
+          let y = textBlock(ctx, T.s_watchlist_body(wl.count, wl.addedThisYear, first), PAD, 1250, W - PAD * 2, 50, 4);
+          if (verdict) {
+            font(ctx, 36, 800, FONT_BODY);
+            y = textBlock(ctx, verdict, PAD, y + 24, W - PAD * 2, 50, 4);
+          }
+          font(ctx, 24, 500, FONT_BODY);
+          ctx.globalAlpha *= 0.6;
+          textBlock(ctx, T.s_watchlist_note, PAD, Math.max(y + 30, 1700), W - PAD * 2, 32, 2);
         });
-        if (wl.oldest)
-          reveal(ctx, prog(t, 3.0), () => {
-            ctx.fillStyle = "rgba(13,14,18,0.12)";
-            rrect(ctx, PAD, 1560, W - PAD * 2, 200, 30);
-            ctx.fill();
-            font(ctx, 32, 600, FONT_BODY);
-            ctx.fillStyle = C.ink;
-            const o = wl.oldest!;
-            textBlock(ctx, T.s_watchlist_oldest(`${o.title}${o.year ? ` (${o.year})` : ""}`, T.fmtDate(o.added)), PAD + 40, 1620, W - PAD * 2 - 80, 44, 3);
-          });
         chrome(ctx, w, C.ink);
       },
     });
@@ -1213,50 +1316,294 @@ export function buildSlides(w: Wrapped): Slide[] {
     },
   });
 
-  // 15. Persona
-  const [pTitle, pDesc] = T.personas[w.persona];
+  // 15. Alter ego: cinephile level, name, why, special ability
+  const P = w.persona;
+  const pName = T.persona_name(P.genre, P.role);
+  const pGenre = P.genre ? T.genre(P.genre) : null;
   S.push({
     id: "persona",
-    duration: 6.5,
+    duration: 8,
     draw(ctx, t) {
       bg(ctx, C.violet);
       blobs(ctx, t, [C.orange, C.pink, C.lemon], 15);
-      // Spotlight cone.
       ctx.save();
       const sp = easeOut(prog(t, 0.2, 1.2));
-      const grd = ctx.createRadialGradient(W / 2, 700, 10, W / 2, 700, 700 * sp);
-      grd.addColorStop(0, "rgba(255,246,224,0.75)");
+      const grd = ctx.createRadialGradient(W / 2, 640, 10, W / 2, 640, 700 * sp);
+      grd.addColorStop(0, "rgba(255,246,224,0.7)");
       grd.addColorStop(1, "rgba(255,246,224,0)");
       ctx.fillStyle = grd;
       ctx.beginPath();
       ctx.moveTo(W / 2 - 60, 0);
       ctx.lineTo(W / 2 + 60, 0);
-      ctx.lineTo(W / 2 + 520 * sp, 1150);
-      ctx.lineTo(W / 2 - 520 * sp, 1150);
+      ctx.lineTo(W / 2 + 520 * sp, 1050);
+      ctx.lineTo(W / 2 - 520 * sp, 1050);
       ctx.fill();
       ctx.restore();
       kicker(ctx, T.s_persona_kicker, t, C.cream);
       const p = easeBack(prog(t, 1.0, 0.9));
       ctx.save();
-      ctx.translate(W / 2, 880);
+      ctx.translate(W / 2, 680);
       ctx.scale(p, p);
       ctx.textAlign = "center";
       ctx.fillStyle = C.ink;
-      const words = pTitle.split(" ");
-      const size = Math.min(...words.map((x) => fitSize(ctx, x, W - PAD * 2, 170, 800)));
+      const words = pName.split(" ");
+      // Article stays on the line with the next word.
+      const lines = words.length > 2 ? [words.slice(0, 2).join(" "), ...words.slice(2)] : words;
+      const size = Math.min(...lines.map((x) => fitSize(ctx, x, W - PAD * 2, 150, 800)));
       font(ctx, size, 800, FONT_DISPLAY);
-      words.forEach((x, i) => ctx.fillText(x, 0, (i - (words.length - 1) / 2) * size * 1.0));
+      lines.forEach((x, i) => ctx.fillText(x, 0, (i - (lines.length - 1) / 2) * size * 1.02 + size * 0.35));
       ctx.restore();
-      reveal(ctx, prog(t, 2.0), () => {
+      // Level meter: five film frames.
+      const fw = 140;
+      const gap = 24;
+      const mx = (W - (fw * 5 + gap * 4)) / 2;
+      for (let i = 0; i < 5; i++) {
+        const fp = easeBack(prog(t, 2.0 + i * 0.15, 0.4));
+        if (fp <= 0) continue;
+        ctx.save();
+        ctx.translate(mx + i * (fw + gap) + fw / 2, 1100);
+        ctx.scale(fp, fp);
+        ctx.fillStyle = i < P.level ? C.lemon : "rgba(255,246,224,0.25)";
+        rrect(ctx, -fw / 2, -fw / 2, fw, fw, 16);
+        ctx.fill();
+        ctx.fillStyle = i < P.level ? C.ink : "rgba(13,14,18,0.3)";
+        for (const sx of [-fw / 2 + 12, fw / 2 - 24])
+          for (let k = 0; k < 4; k++) ctx.fillRect(sx, -fw / 2 + 14 + k * 32, 12, 18);
+        font(ctx, 54, 800, FONT_DISPLAY);
+        ctx.textAlign = "center";
+        ctx.fillText(String(i + 1), 0, 20);
+        ctx.restore();
+      }
+      reveal(ctx, prog(t, 2.9), () => {
         ctx.textAlign = "center";
         ctx.fillStyle = C.cream;
-        font(ctx, 50, 600, FONT_BODY);
-        textBlock(ctx, pDesc, W / 2, 1350, W - PAD * 2, 66);
+        font(ctx, 46, 800, FONT_DISPLAY);
+        ctx.fillText(`${T.persona_level(P.level)} – ${T.persona_levels[P.level - 1]}`, W / 2, 1270);
+        font(ctx, 38, 500, FONT_BODY);
+        const avg = w.avgRating != null ? fmtNum(w.avgRating, 2) : null;
+        textBlock(ctx, T.persona_why(w.count, avg, w.reviews, pGenre), W / 2, 1370, W - PAD * 2, 52, 2);
+      });
+      reveal(ctx, prog(t, 3.6), () => {
+        ctx.textAlign = "center";
+        ctx.fillStyle = C.lemon;
+        font(ctx, 40, 700, FONT_BODY);
+        textBlock(ctx, T.persona_power(P.power.kind, P.power.n), W / 2, 1530, W - PAD * 2, 54, 3);
       });
       chrome(ctx, w, C.cream);
       grain(ctx, t);
     },
   });
+
+  // 15b. The alter ego's movie poster
+  {
+    type Art = { bg: [string, string]; motif: string };
+    const g = P.genre ?? "";
+    const art: Art =
+      g === "Drama" ? { bg: ["#1b2a49", "#4a6fa5"], motif: "rain" }
+      : g === "Horror" ? { bg: ["#140000", "#7a0a0a"], motif: "moon" }
+      : g === "Comedy" || g === "Family" ? { bg: ["#ffb000", "#ff6a2b"], motif: "confetti" }
+      : g === "Animation" ? { bg: ["#6b4cff", "#ff6fb5"], motif: "confetti" }
+      : g === "Science Fiction" ? { bg: ["#050816", "#2b1b5a"], motif: "planet" }
+      : g === "Romance" ? { bg: ["#d81b60", "#ff9ab8"], motif: "heart" }
+      : g === "Crime" || g === "Thriller" || g === "Mystery" ? { bg: ["#0a0a0a", "#3a3a3a"], motif: "spot" }
+      : g === "Documentary" || g === "History" || g === "War" ? { bg: ["#2e241a", "#a68a64"], motif: "rays" }
+      : g === "Action" || g === "Adventure" || g === "Western" ? { bg: ["#e2401b", "#ffcf3f"], motif: "rays" }
+      : g === "Music" ? { bg: ["#06302d", "#21c4a3"], motif: "rings" }
+      : g === "Fantasy" ? { bg: ["#1f0d3d", "#6b3fa0"], motif: "crescent" }
+      : { bg: ["#14213d", "#fca311"], motif: "spot" };
+    const rnd = (i: number) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1;
+    const billing = [
+      `${T.poster_starring.toUpperCase()} @${w.profile.username.toUpperCase()}`,
+      w.actors[0] ? `${T.poster_guest.toUpperCase()} ${w.actors[0].name.toUpperCase()}` : "",
+      w.directors[0] ? `${T.poster_directed.toUpperCase()} ${w.directors[0].name.toUpperCase()}` : "",
+    ]
+      .filter(Boolean)
+      .join("   ·   ");
+    S.push({
+      id: "poster",
+      duration: 7,
+      draw(ctx, t) {
+        bg(ctx, "#0b0b0e");
+        kicker(ctx, T.s_poster_kicker, t, C.lemon, 120);
+        const pw = 800, ph = 1200, px = (W - pw) / 2, py = 200;
+        const ap = easeOut(prog(t, 0.2, 0.9));
+        ctx.save();
+        ctx.translate(W / 2, py + ph / 2);
+        ctx.scale(0.9 + 0.1 * ap, 0.9 + 0.1 * ap);
+        ctx.globalAlpha = ap;
+        ctx.translate(-W / 2, -(py + ph / 2));
+        ctx.shadowColor = "rgba(255,210,63,0.35)";
+        ctx.shadowBlur = 80;
+        const gr = ctx.createLinearGradient(0, py, 0, py + ph);
+        gr.addColorStop(0, art.bg[0]);
+        gr.addColorStop(1, art.bg[1]);
+        ctx.fillStyle = gr;
+        ctx.fillRect(px, py, pw, ph);
+        ctx.shadowColor = "transparent";
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(px, py, pw, ph);
+        ctx.clip();
+        const cx = W / 2;
+        const my = py + ph * 0.42;
+        if (art.motif === "rain") {
+          ctx.strokeStyle = "rgba(220,235,255,0.35)";
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 90; i++) {
+            const x = px + rnd(i) * pw;
+            const y = py + ((rnd(i + 99) * ph + t * 600) % ph);
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - 8, y + 40);
+            ctx.stroke();
+          }
+        } else if (art.motif === "moon" || art.motif === "crescent") {
+          ctx.fillStyle = art.motif === "moon" ? "#e03a2f" : "#f6e7b0";
+          ctx.beginPath();
+          ctx.arc(cx, my - 120, 200, 0, Math.PI * 2);
+          ctx.fill();
+          if (art.motif === "crescent") {
+            ctx.fillStyle = art.bg[0];
+            ctx.beginPath();
+            ctx.arc(cx + 80, my - 170, 180, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = "#fff6e0";
+          for (let i = 0; i < 50; i++) {
+            ctx.globalAlpha = 0.3 + 0.6 * Math.abs(Math.sin(t * 2 + i));
+            ctx.fillRect(px + rnd(i) * pw, py + rnd(i + 7) * ph * 0.6, 3, 3);
+          }
+          ctx.globalAlpha = 1;
+        } else if (art.motif === "confetti") {
+          const cols = [C.lemon, C.pink, C.sky, C.mint, C.cream, C.violet];
+          for (let i = 0; i < 80; i++) {
+            ctx.fillStyle = cols[i % cols.length];
+            const x = px + rnd(i) * pw;
+            const y = py + ((rnd(i + 50) * ph + t * 120 * (0.5 + rnd(i + 3))) % ph);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(t * 2 + i);
+            ctx.fillRect(-8, -4, 16, 8);
+            ctx.restore();
+          }
+        } else if (art.motif === "planet") {
+          ctx.fillStyle = "#fff6e0";
+          for (let i = 0; i < 120; i++) {
+            ctx.globalAlpha = 0.2 + 0.7 * Math.abs(Math.sin(t * 1.5 + i));
+            ctx.fillRect(px + rnd(i) * pw, py + rnd(i + 11) * ph, 2, 2);
+          }
+          ctx.globalAlpha = 1;
+          const pg = ctx.createRadialGradient(cx - 60, my - 200, 20, cx, my - 140, 220);
+          pg.addColorStop(0, "#ff9a5c");
+          pg.addColorStop(1, "#7b2cbf");
+          ctx.fillStyle = pg;
+          ctx.beginPath();
+          ctx.arc(cx, my - 140, 200, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,246,224,0.8)";
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.ellipse(cx, my - 140, 330, 60, -0.3, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (art.motif === "heart") {
+          ctx.fillStyle = "rgba(255,246,224,0.85)";
+          const s = 1 + 0.04 * Math.sin(t * 6);
+          ctx.save();
+          ctx.translate(cx, my - 140);
+          ctx.scale(s * 11, s * 11);
+          ctx.beginPath();
+          ctx.moveTo(0, 6);
+          ctx.bezierCurveTo(-24, -10, -12, -28, 0, -16);
+          ctx.bezierCurveTo(12, -28, 24, -10, 0, 6);
+          ctx.fill();
+          ctx.restore();
+        } else if (art.motif === "rays") {
+          ctx.save();
+          ctx.translate(cx, my);
+          ctx.rotate(t * 0.15);
+          ctx.fillStyle = "rgba(255,246,224,0.22)";
+          for (let i = 0; i < 18; i++) {
+            ctx.rotate((Math.PI * 2) / 18);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(-60, -1200);
+            ctx.lineTo(60, -1200);
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (art.motif === "rings") {
+          ctx.strokeStyle = "rgba(255,246,224,0.35)";
+          ctx.lineWidth = 6;
+          for (let i = 0; i < 8; i++) {
+            const r = ((i * 90 + t * 120) % 720) + 20;
+            ctx.beginPath();
+            ctx.arc(cx, my - 60, r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else {
+          const sg = ctx.createRadialGradient(cx, my - 40, 20, cx, my - 40, 520);
+          sg.addColorStop(0, "rgba(255,246,224,0.55)");
+          sg.addColorStop(1, "rgba(255,246,224,0)");
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.moveTo(cx - 40, py);
+          ctx.lineTo(cx + 40, py);
+          ctx.lineTo(cx + 380, py + ph * 0.75);
+          ctx.lineTo(cx - 380, py + ph * 0.75);
+          ctx.fill();
+        }
+        // The hero's silhouette.
+        ctx.fillStyle = "rgba(8,8,10,0.92)";
+        ctx.beginPath();
+        ctx.arc(cx, my + 40, 78, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(cx - 230, py + ph * 0.8);
+        ctx.bezierCurveTo(cx - 220, my + 150, cx - 120, my + 130, cx, my + 130);
+        ctx.bezierCurveTo(cx + 120, my + 130, cx + 220, my + 150, cx + 230, py + ph * 0.8);
+        ctx.fill();
+        // Darken the foot for the credits.
+        const fg = ctx.createLinearGradient(0, py + ph * 0.6, 0, py + ph);
+        fg.addColorStop(0, "rgba(0,0,0,0)");
+        fg.addColorStop(1, "rgba(0,0,0,0.9)");
+        ctx.fillStyle = fg;
+        ctx.fillRect(px, py + ph * 0.6, pw, ph * 0.4);
+        ctx.restore();
+        // Type.
+        ctx.textAlign = "center";
+        ctx.fillStyle = C.cream;
+        font(ctx, 24, 700, FONT_BODY);
+        ctx.fillText(T.poster_presents(w.profile.username).toUpperCase(), cx, py + 70);
+        ctx.font = `italic 700 34px ${FONT_SERIF}`;
+        ctx.fillText(T.persona_tagline(P.genre), cx, py + 125);
+        const tl = pName.toUpperCase().split(" ");
+        const tLines = tl.length > 2 ? [tl.slice(0, 2).join(" "), tl.slice(2).join(" ")] : [tl.join(" ")];
+        const ts = Math.min(...tLines.map((x) => fitSize(ctx, x, pw - 80, 110, 800)));
+        font(ctx, ts, 800, FONT_DISPLAY);
+        ctx.shadowColor = "rgba(0,0,0,0.6)";
+        ctx.shadowBlur = 20;
+        tLines.forEach((x, i) => ctx.fillText(x, cx, py + ph * 0.76 + i * ts * 0.98));
+        ctx.shadowColor = "transparent";
+        font(ctx, 19, 600, FONT_BODY);
+        ctx.globalAlpha *= 0.85;
+        textBlock(ctx, billing, cx, py + ph - 110, pw - 80, 26, 2);
+        font(ctx, 26, 800, FONT_BODY);
+        ctx.fillText(`${T.poster_billing(w.count, Math.round(w.minutes / 60))}  ·  ${T.poster_release(w.year).toUpperCase()}`, cx, py + ph - 40);
+        ctx.restore();
+        reveal(ctx, prog(t, 1.6), () => {
+          ctx.textAlign = "center";
+          ctx.fillStyle = C.cream;
+          font(ctx, 44, 800, FONT_DISPLAY);
+          ctx.fillText(pName, W / 2, py + ph + 110);
+          font(ctx, 32, 600, FONT_BODY);
+          ctx.fillStyle = C.lemon;
+          ctx.fillText(`${T.persona_level(P.level)} – ${T.persona_levels[P.level - 1]}`, W / 2, py + ph + 165);
+        });
+        chrome(ctx, w, C.cream);
+        grain(ctx, t);
+      },
+    });
+  }
 
   // 16. Summary card
   S.push({
@@ -1281,13 +1628,26 @@ export function buildSlides(w: Wrapped): Slide[] {
         ctx.fillText(`${T.s_summary_kicker.toUpperCase()} · ${w.year}`, 320, 345);
       });
       // Top posters row
-      const tops = (w.favorites.length ? w.favorites : w.watches).slice(0, 4);
+      // This year's releases first; older favourites fill the row if there are fewer than four.
+      const seenTop = new Set<string>();
+      const tops = [...w.yearTop, ...w.favorites, ...w.watches].filter((x) => {
+        const k = x.slug ?? x.title;
+        if (seenTop.has(k)) return false;
+        seenTop.add(k);
+        return true;
+      }).slice(0, 4);
+      reveal(ctx, prog(t, 0.6), () => {
+        ctx.textAlign = "left";
+        ctx.fillStyle = C.ink;
+        font(ctx, 30, 800, FONT_BODY);
+        ctx.fillText(T.s_sum_top4(w.year).toUpperCase(), 120, 425);
+      });
       const pw = (W - 240 - 3 * 24) / 4;
       tops.forEach((f, i) => {
         const p = easeBack(prog(t, 0.7 + i * 0.12, 0.6));
         if (p <= 0) return;
         ctx.save();
-        ctx.translate(120 + i * (pw + 24) + pw / 2, 440 + pw * 0.75);
+        ctx.translate(120 + i * (pw + 24) + pw / 2, 450 + pw * 0.75);
         ctx.scale(p, p);
         poster(ctx, f, -pw / 2, -pw * 0.75, pw);
         ctx.restore();
@@ -1311,9 +1671,9 @@ export function buildSlides(w: Wrapped): Slide[] {
         }),
       );
       const lines: [string, string][] = [];
-      if (w.genres[0]) lines.push([T.s_sum_genre, w.genres[0].name]);
+      if (w.genres[0]) lines.push([T.s_sum_genre, T.genre(w.genres[0].name).charAt(0).toUpperCase() + T.genre(w.genres[0].name).slice(1)]);
       if (w.directors[0]) lines.push([T.s_sum_director, w.directors[0].name]);
-      lines.push([T.s_persona_kicker, pTitle]);
+      lines.push([T.s_persona_kicker, pName]);
       lines.forEach(([k, v], i) =>
         reveal(ctx, prog(t, 2.0 + i * 0.2), () => {
           const y = gy + 250 + i * 130;
@@ -1337,5 +1697,9 @@ export function buildSlides(w: Wrapped): Slide[] {
     },
   });
 
+  // Fixed running order (some slides are optional), and enough time to read.
+  const ORDER = ["intro", "count", "opening", "months", "rhythm", "rewatch", "favorites", "yeartop", "genres", "crew", "filmage", "world", "ratings", "wolves", "review", "watchlist", "habits", "persona", "poster", "summary"];
+  S.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  for (const s of S) s.duration = Math.round((s.duration * 1.25 + 2.5) * 10) / 10;
   return S;
 }

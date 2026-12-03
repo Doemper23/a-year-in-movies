@@ -4,6 +4,8 @@ import type { DiaryEntry, Extras, FilmMeta, Profile } from "../shared/types";
 const GENRES = ["Drama", "Thriller", "Comedy", "Science Fiction", "Horror", "Romance", "Animation", "Documentary", "Crime", "Mystery"];
 const DIRECTORS = ["Ilona Varga", "Theo Marsh", "Kenji Arata", "Sofia Brandt", "Marcus Odum", "Lena Kowal", "Paulo Reis", "Agnes Holt"];
 const ACTORS = ["Nora Vale", "Felix Durand", "Mira Sato", "Owen Clarke", "Zsofi Bene", "Rafael Moss", "Ada Lindqvist", "Jonah Pike", "Clara Wen", "Bastian Roe"];
+const WRITERS = ["Petra Lind", "Ilona Varga", "Sam Okafor", "Juno Reyes", "Hugo Brandt"];
+const DOPS = ["Kai Morrow", "Lea Fontaine", "Dani Kerek", "Ines Moreau"];
 const COUNTRIES = ["USA", "France", "Japan", "Hungary", "South Korea", "UK", "Italy", "Germany", "Mexico", "Iran", "Brazil"];
 const LANGS: Record<string, string> = { USA: "English", UK: "English", France: "French", Japan: "Japanese", Hungary: "Hungarian", "South Korea": "Korean", Italy: "Italian", Germany: "German", Mexico: "Spanish", Iran: "Persian", Brazil: "Portuguese" };
 const A = ["The Long", "Quiet", "Midnight", "Paper", "Last", "Electric", "Silver", "Hollow", "Northern", "Velvet", "Burning", "Lost", "Glass", "Distant", "Wild"];
@@ -40,11 +42,13 @@ export function demoData(year: number): { profile: Profile; entries: DiaryEntry[
       slug,
       title,
       year: fyear,
-      runtime: 80 + Math.floor(r() * 80),
+      runtime: i % 23 === 5 ? 28 + Math.floor(r() * 20) : 80 + Math.floor(r() * 80),
       poster: null,
       backdrop: null,
       directors: [r() < 0.25 ? DIRECTORS[0] : pick(DIRECTORS)],
       cast: [r() < 0.2 ? ACTORS[0] : pick(ACTORS), pick(ACTORS), pick(ACTORS)],
+      writers: [r() < 0.3 ? WRITERS[0] : pick(WRITERS)],
+      dop: [r() < 0.3 ? DOPS[0] : pick(DOPS)],
       genres: [r() < 0.4 ? "Drama" : pick(GENRES), pick(GENRES)],
       countries: [country],
       languages: [LANGS[country]],

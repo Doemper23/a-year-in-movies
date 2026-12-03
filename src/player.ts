@@ -1,6 +1,6 @@
 import type { Slide } from "./slides";
 
-/** Story-style player: tap/swipe/arrow keys to page, hold to pause, auto-advance. */
+/** Story-style player: tap to pause/play, swipe (or arrow keys) to page, hold to pause briefly, auto-advance. */
 export class Player {
   index = 0;
   private t = 0;
@@ -79,26 +79,26 @@ export class Player {
         y0 = e.clientY;
         down = performance.now();
         this.holding = true;
+        el.setPointerCapture?.(e.pointerId);
       },
       sig,
     );
     el.addEventListener(
       "pointerup",
       (e) => {
+        if (!this.holding) return;
         this.holding = false;
         const dx = e.clientX - x0;
         const dy = e.clientY - y0;
-        const held = performance.now() - down > 350;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? this.next() : this.prev();
-        if (held) return; // long press = pause only
-        const r = el.getBoundingClientRect();
-        if (e.clientX - r.left < r.width * 0.33) this.prev();
-        else this.next();
+        // Horizontal flick pages: left = next, right = previous.
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? this.next() : this.prev();
+        if (Math.abs(dx) > 15 || Math.abs(dy) > 15) return;
+        if (performance.now() - down > 350) return; // long press = pause only while held
+        this.toggle();
       },
       sig,
     );
     el.addEventListener("pointercancel", () => (this.holding = false), sig);
-    el.addEventListener("pointerleave", () => (this.holding = false), sig);
     window.addEventListener(
       "keydown",
       (e) => {

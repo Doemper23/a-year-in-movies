@@ -137,3 +137,40 @@ describe("hungarian helpers", () => {
     expect(huDecade(2020)).toBe("a 2020-as");
   });
 });
+
+describe("round 6 rules", () => {
+  const entries = [
+    e("2026-02-01", "feat", { year: 2026, rating: 4 }),
+    e("2026-02-02", "special", { year: 2026, rating: 5 }),
+    e("2026-02-03", "zeta", { year: 1999, rating: 5 }),
+    e("2026-02-04", "alpha", { year: 2001, rating: 5 }),
+    e("2026-02-05", "mid", { year: 2010, rating: 4.5 }),
+    e("2025-05-05", "mid", { year: 2010, rating: 4 }),
+    e("2026-02-06", "mid", { year: 2010, rating: 4.5 }),
+  ];
+  const films = {
+    feat: film("feat", { year: 2026, runtime: 120, writers: ["W"], dop: ["P"] }),
+    special: film("special", { year: 2026, runtime: 31 }),
+    zeta: film("zeta", { year: 1999, writers: ["W"], dop: ["P"] }),
+    alpha: film("alpha", { year: 2001 }),
+    mid: film("mid", { year: 2010 }),
+  };
+  const w = computeWrapped(2026, profile, entries, films);
+
+  it("keeps short specials out of the top 10", () => {
+    expect(w.yearTop.map((x) => x.slug)).toEqual(["feat"]);
+  });
+  it("orders older favourites by stars, then title", () => {
+    expect(w.favorites.map((x) => x.slug)).toEqual(["alpha", "zeta", "mid"]);
+  });
+  it("counts crew per viewing and first-time watches", () => {
+    expect(w.writers[0]).toMatchObject({ name: "W", count: 2 });
+    expect(w.dops[0]).toMatchObject({ name: "P", count: 2 });
+    expect(w.directors[0].count).toBe(7 - 1);
+    expect(w.firstWatches).toBe(4);
+  });
+  it("builds a persona", () => {
+    expect(w.persona.level).toBeGreaterThanOrEqual(1);
+    expect(w.persona.genre).toBe("Drama");
+  });
+});

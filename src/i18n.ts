@@ -1,9 +1,6 @@
-import type { PersonaKey } from "./stats";
-
+import type { RoleKey } from "./stats";
 export type Lang = "hu" | "en";
-
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-
 /** Hungarian definite article by the sound the title starts with: "az Inception", "a Tenet", "az 1917". */
 export function huArticle(title: string): string {
   const c = title.trim().charAt(0).toLowerCase();
@@ -11,13 +8,68 @@ export function huArticle(title: string): string {
   if (c === "1" || c === "5") return "az"; // egy…, öt…
   return "a";
 }
-
 /** "az 1990-es", "a 2020-as": article plus the suffix Hungarian uses for that decade. */
 export function huDecade(d: number): string {
   const tens = Math.floor(d / 10) % 10;
   const suffix = tens === 0 ? (d >= 2000 ? "es" : "as") : [, "es", "as", "as", "es", "es", "as", "es", "as", "es"][tens];
   return `${d < 2000 ? "az" : "a"} ${d}-${suffix}`;
 }
+const GENRES_HU = {
+    Action: "akció", Adventure: "kaland", Animation: "animáció", Comedy: "vígjáték", Crime: "krimi", Documentary: "dokumentumfilm",
+    Drama: "dráma", Family: "családi", Fantasy: "fantasy", History: "történelmi", Horror: "horror", Music: "zenés", Mystery: "rejtély",
+    Romance: "romantikus", "Science Fiction": "sci-fi", Thriller: "thriller", "TV Movie": "tévéfilm", War: "háborús", Western: "western",
+  } as Record<string, string>;
+const COUNTRIES_HU = {
+    USA: "USA", UK: "Egyesült Királyság", France: "Franciaország", Germany: "Németország", Italy: "Olaszország", Spain: "Spanyolország",
+    Japan: "Japán", "South Korea": "Dél-Korea", China: "Kína", "Hong Kong": "Hongkong", Taiwan: "Tajvan", India: "India", Hungary: "Magyarország",
+    Canada: "Kanada", Australia: "Ausztrália", "New Zealand": "Új-Zéland", Mexico: "Mexikó", Brazil: "Brazília", Argentina: "Argentína",
+    Iran: "Irán", Turkey: "Törökország", Sweden: "Svédország", Denmark: "Dánia", Norway: "Norvégia", Finland: "Finnország", Ireland: "Írország",
+    Belgium: "Belgium", Netherlands: "Hollandia", Poland: "Lengyelország", Czechia: "Csehország", "Czech Republic": "Csehország",
+    Romania: "Románia", Austria: "Ausztria", Switzerland: "Svájc", Greece: "Görögország", Portugal: "Portugália", Russia: "Oroszország",
+    "Russian Federation": "Oroszország", USSR: "Szovjetunió", "Soviet Union": "Szovjetunió", Ukraine: "Ukrajna", Israel: "Izrael", Egypt: "Egyiptom",
+    "South Africa": "Dél-Afrika", Thailand: "Thaiföld", Indonesia: "Indonézia", Philippines: "Fülöp-szigetek", Chile: "Chile", Colombia: "Kolumbia",
+    Iceland: "Izland", Serbia: "Szerbia", Croatia: "Horvátország", Slovakia: "Szlovákia", Lebanon: "Libanon", Senegal: "Szenegál",
+  } as Record<string, string>;
+const LANGS_HU = {
+    English: "angol", French: "francia", German: "német", Italian: "olasz", Spanish: "spanyol", Japanese: "japán", Korean: "koreai",
+    Mandarin: "mandarin", Chinese: "kínai", Cantonese: "kantoni", Hindi: "hindi", Hungarian: "magyar", Persian: "perzsa", Farsi: "perzsa",
+    Portuguese: "portugál", Russian: "orosz", Swedish: "svéd", Danish: "dán", Norwegian: "norvég", Finnish: "finn", Polish: "lengyel",
+    Czech: "cseh", Romanian: "román", Turkish: "török", Greek: "görög", Dutch: "holland", Arabic: "arab", Hebrew: "héber", Thai: "thai",
+    Indonesian: "indonéz", Icelandic: "izlandi", Serbian: "szerb", Croatian: "horvát", Ukrainian: "ukrán", "No spoken language": "némafilm",
+  } as Record<string, string>;
+
+const EPITHET_HU: Record<string, string> = {
+  Drama: "Melankolikus", Comedy: "Vidám", Horror: "Éjféli", Thriller: "Gyanakvó", "Science Fiction": "Csillagközi", Animation: "Rajzolt Lelkű",
+  Documentary: "Tényfeltáró", Romance: "Romantikus", Crime: "Alvilági", Action: "Robbanékony", Fantasy: "Varázslatos", Mystery: "Rejtélyes",
+  Adventure: "Kalandvágyó", Family: "Családbarát", History: "Korhű", War: "Frontvonalbeli", Music: "Ritmusos", Western: "Vadnyugati", "TV Movie": "Képernyőhű",
+};
+const EPITHET_EN: Record<string, string> = {
+  Drama: "Melancholic", Comedy: "Cheerful", Horror: "Midnight", Thriller: "Suspicious", "Science Fiction": "Interstellar", Animation: "Hand-Drawn",
+  Documentary: "Fact-Checking", Romance: "Romantic", Crime: "Underworld", Action: "Explosive", Fantasy: "Enchanted", Mystery: "Mysterious",
+  Adventure: "Adventurous", Family: "Family-Friendly", History: "Period-Accurate", War: "Frontline", Music: "Rhythmic", Western: "Wild West", "TV Movie": "Small-Screen",
+};
+const ROLE_HU: Record<RoleKey, string> = {
+  critic: "Kritikus", chronicler: "Krónikás", fan: "Rajongó", juror: "Zsűritag", returner: "Visszatérő", explorer: "Felfedező", regular: "Mozijáró",
+};
+const ROLE_EN: Record<RoleKey, string> = {
+  critic: "Critic", chronicler: "Chronicler", fan: "Superfan", juror: "Juror", returner: "Returner", explorer: "Explorer", regular: "Moviegoer",
+};
+const TAGLINE_HU: Record<string, string> = {
+  Drama: "Néha a csend mond el mindent.", Comedy: "Nevetni ér. Hangosan is.", Horror: "Ne nézz a kanapé mögé.",
+  Thriller: "Senkiben ne bízz. A stáblistában sem.", "Science Fiction": "A jövő már be van logolva.", Animation: "Kézzel rajzolva, szívvel nézve.",
+  Documentary: "Minden szava igaz. Majdnem.", Romance: "Két ember, egy pléd, száz film.", Crime: "Az alibi: épp filmet néztem.",
+  Action: "Robbanások, lassított felvételben.", Fantasy: "Térkép nincs. Sárkányok vannak.", Mystery: "A tettes a narrátor. Talán.",
+  Adventure: "A kanapé is lehet expedíció.", Family: "Mindenki ül, mindenki néz.", History: "A múlt nem múlik el. Csak újranézzük.",
+  War: "Tűzszünet csak a stáblista alatt.", Music: "Hangosabban. Még hangosabban.", Western: "Ebben a városban csak egy kanapé van.", "TV Movie": "Most a tévében. És nálad.",
+};
+const TAGLINE_EN: Record<string, string> = {
+  Drama: "Sometimes silence says everything.", Comedy: "Laughing allowed. Loudly.", Horror: "Don't look behind the couch.",
+  Thriller: "Trust no one. Not even the credits.", "Science Fiction": "The future is already logged.", Animation: "Drawn by hand, watched with heart.",
+  Documentary: "Every word is true. Almost.", Romance: "Two people, one blanket, a hundred films.", Crime: "The alibi: I was watching a film.",
+  Action: "Explosions, in slow motion.", Fantasy: "No map. Dragons, though.", Mystery: "The narrator did it. Maybe.",
+  Adventure: "The couch can be an expedition.", Family: "Everyone sits, everyone watches.", History: "The past isn't over. We rewatch it.",
+  War: "Ceasefire only during the credits.", Music: "Louder. Even louder.", Western: "This town has only one couch.", "TV Movie": "Now on TV. And at yours.",
+};
 
 const hu = {
   appTitle: "A Year in Movies",
@@ -48,6 +100,7 @@ const hu = {
   share: "Megosztás",
   exporting: (p: number) => `Videó renderelése… ${p}%`,
   recording: (p: number) => `Felvétel valós időben… ${p}%`,
+  gestures: "Koppintás: szünet / lejátszás · Húzd balra vagy jobbra: lapozás · Billentyűzet: ← → és szóköz",
   pause: "Szünet",
   play: "Lejátszás",
   months: ["jan", "feb", "már", "ápr", "máj", "jún", "júl", "aug", "szep", "okt", "nov", "dec"],
@@ -97,31 +150,11 @@ const hu = {
   s_repeat_total: (n: number) => `${n}× összesen`,
   s_repeat_rewatch: "újranézés",
   s_top_kicker: (y: number) => `${y} legjobb filmjei – szerinted`,
-  s_top_sub: (n: number, y: number) => `${n} ${y}-es megjelenést láttál. Ez a tíz maradt meg.`,
+  s_top_sub: (n: number, y: number) => `${n} ${y}-es megjelenést láttál. Ezek maradtak meg.`,
   s_genres_kicker: "A műfajaid",
   s_genres_top: "Első helyen:",
   s_crew_kicker: "Stáb és múzsa",
   s_crew_title: "Ha idén filmet forgattál volna, már megvan a stábod.",
-  s_crew_both: (d: string, x: number, a: string, y: number) =>
-    `${d} volt a legbiztosabb pont a naplódban (${x} film), a vásznon pedig ${a} bukkant fel a legtöbbször (${y} alkalommal). Kezdhetitek írni a közös forgatókönyvet.`,
-  s_crew_dir: (d: string, x: number) => `${d} volt a legbiztosabb pont a naplódban (${x} film). A szereposztás még nyitott.`,
-  s_crew_actor: (a: string, y: number) => `A vásznon ${a} bukkant fel a legtöbbször (${y} alkalommal). A rendezői szék még üres.`,
-  s_crew_director_label: "Rendező",
-  s_crew_actor_label: "A vásznon",
-  s_crew_films: (n: number) => `${n} film`,
-  s_age_kicker: "Filmes életkor",
-  s_age_title: (decade: number) => `A személyid szerint ma élsz, a naplód szerint ${huDecade(decade)} években.`,
-  s_age_old: (age: number) =>
-    `A megnézett filmjeid alapján a filmes életkorod ${age} év. Úgy tűnik, idén jobban bíztál a régi klasszikusokban (vagy a VHS-korszakban), mint az idei mozis felhozatalban.`,
-  s_age_mid: (age: number) =>
-    `A megnézett filmjeid alapján a filmes életkorod ${age} év. Nem rohansz minden premierre, de a múltba sem költöztél be.`,
-  s_age_fresh_title: "Friss ropogós.",
-  s_age_fresh: (p: number) => `A filmjeid ${p}%-a idén jött ki – te tényleg ott ültél minden premieren.`,
-  s_age_unit: "év",
-  s_age_label: "filmes életkor",
-  s_world_kicker: "Körbeutaztad a világot",
-  s_world_countries: "ország",
-  s_world_languages: "nyelv",
   s_ratings_kicker: "Szigorúsági index",
   s_ratings_avg: "átlagos értékelés",
   s_ratings_low_title: "Nálad egy 4 csillag már szinte Oscar-díjnak számít.",
@@ -138,52 +171,108 @@ const hu = {
       ? `${avg} csillagos átlag. ${five} ötös, ${half} fél csillag – a skála mindkét végét használod, csak óvatosan.`
       : `${avg} csillagos átlag, ${five} ötös. Fél csillagot idén senki nem kapott – a legrosszabbaknak is jutott egy kis jóindulat.`,
   s_ratings_none: "Idén nem adtál csillagokat. A titokzatos néző.",
-  s_fav_kicker: "Az éved legjobbjai",
   s_wolves_kicker: "Dupla műsor",
   s_wolves_title: "Két farkas él benned.",
   s_wolves_body: (art: string, light: string) =>
     `Az egyik háromórás fekete-fehér drámákat elemez (${art}), a másik pedig habozás nélkül szívecskézi ${huArticle(light)} ${light} című filmet. És ez így van rendjén.`,
   s_review_kicker: "Kiírtad magadból",
   s_review_by: (u: string, f: string) => `— @${u} ${huArticle(f)} ${f} filmről`,
-  s_review_stats: (n: number, w: string) => `${n} kritika · ${w} szó idén`,
   s_watchlist_kicker: "Később megnézem",
   s_watchlist_title: "A Watchlisted már önálló életet él.",
-  s_watchlist_added: (x: number) =>
-    `Idén legalább ${x} filmet mentettél el azzal, hogy „majd a hétvégén megnézem”. Ezek még mindig várják a sorukat – türelmesen, egy párhuzamos univerzumban.`,
-  s_watchlist_none: (n: number) =>
-    `${n} film vár rád azzal az ígérettel, hogy „majd a hétvégén”. Idén egyet sem tettél hozzá – ez is egyfajta önismeret.`,
-  s_watchlist_big_added: "idén mentett film, ami még vár",
-  s_watchlist_big_total: "film vár a listán",
-  s_watchlist_pace: (y: string) => `Idei tempóddal ${y} év alatt érnél a végére.`,
-  s_watchlist_pace_m: (m: number) => `Idei tempóddal ${m} hónap alatt a végére érnél.`,
   s_watchlist_oldest: (t: string, d: string) => `A legrégebben várakozó: ${t} — ${d} óta a listán.`,
   quote: (q: string) => `„${q}”`,
+  genres: GENRES_HU,
+  genre: (g: string) => GENRES_HU[g] ?? g.toLowerCase(),
+  country: (c: string) => COUNTRIES_HU[c] ?? c,
+  language: (l: string) => LANGS_HU[l] ?? l.toLowerCase(),
+  s_fav_kicker: "Az idei legjobb értékeléseid",
+  s_fav_sub: "Régebbi filmek, csillag szerint. Holtversenyben az ábécé dönt.",
+  s_crew_title_full: "Ha idén filmet forgattál volna, már megvan a stábod.",
+  s_crew_title_one: "Idén ő volt a kedvenc alkotód.",
+  s_role_director: "Rendező",
+  s_role_writer: "Forgatókönyv",
+  s_role_dop: "Operatőr",
+  s_role_cast: "Szereplők",
+  s_role_actor: "A vásznon",
+  s_crew_views: (n: number) => `${n} megtekintés`,
+  s_crew_why: (views: number, films: number, avg: string | null) =>
+    `Miért az első? ${views} megtekintés, ${films} különböző film${avg ? `, és átlagosan ${avg} csillagot adtál neki` : ""}.`,
+  s_crew_outro: "Kezdhetitek írni a közös forgatókönyvet.",
+  s_crew_also_actor: (a: string, n: number) => `A vásznon pedig ${a} bukkant fel a legtöbbször: ${n} alkalommal.`,
+  s_age_kicker: "Időgép",
+  s_age_now: (y: number) => `Most ${y} van.`,
+  s_age_past: (d: number) => `De te idén mégis ${huDecade(d)} éveket preferáltad.`,
+  s_age_present: "És a moziban is a mában élsz.",
+  s_age_decade: (d: number) => `${d}-${huDecade(d).split("-")[1]} évek`,
+  s_age_past_body: (p: number, oldest: string, y: number, ago: number) =>
+    `A filmjeid ${p}%-a ebből az évtizedből jött. A legrégebbi, amit láttál: ${oldest} (${y}) – ${ago} évvel ezelőttről.`,
+  s_age_present_body: (p: number, q: number, oldest: string | null, y: number | null) =>
+    `A filmjeid ${p}%-a idén jött ki, ${q}%-a az elmúlt öt évben.${oldest ? ` A múltba ritkán néztél vissza – a legmesszebb ${huArticle(oldest)} ${oldest} (${y}) vitt.` : ""}`,
+  s_world_kicker: "Útlevél",
+  s_world_title: (n: number) => `${n} ország pecsétje került idén az útleveledbe.`,
+  s_world_body: (top: string, n: number, langs: number, other: string | null, otherN: number, nonEn: number | null) =>
+    [
+      `A leghosszabb tartózkodás: ${top} (${n} film).`,
+      langs >= 2 ? `${langs} nyelven szóltak hozzád a filmek${other ? `, az angol után ${huArticle(other)} ${other} volt a leggyakoribb (${otherN} film)` : ""}.` : "",
+      nonEn != null && nonEn > 0 ? `A filmjeid ${nonEn}%-a nem angolul beszélt. A felirat nálad nem akadály.` : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  s_world_stamp_unit: (n: number) => `${n} FILM`,
+  s_passport: "ÚTLEVÉL · PASSPORT",
+  s_review_masthead: "NAPI KRITIKA",
+  s_review_dateline: (d: string, y: number) => `${d} · ${y - 2010}. évfolyam · Ára: egy mozijegy`,
+  s_review_byline: (u: string) => `Írta: @${u}`,
+  s_review_long_title: "Idén nem spóroltál a karakterekkel.",
+  s_review_long_sub: (c: string) => `${c} leütést használtál filmkritikák írására.`,
+  s_review_cont: "…folytatás a 12. oldalon",
+  s_review_n: "kritika",
+  s_review_words: "szó",
+  s_review_chars: "leütés",
+  s_watchlist_total: "film a listán",
+  s_watchlist_new: "idén mentett, még vár",
+  s_watchlist_first: "film, amit idén láttál először",
+  s_watchlist_body: (total: number, added: number, first: number) =>
+    added
+      ? `${total} film vár a listán. Idén legalább ${added} új került fel, közben ${first} filmet láttál életedben először.`
+      : `${total} film vár a listán. Az idei mentéseid közül egy sem várakozik – közben ${first} filmet láttál életedben először.`,
+  s_watchlist_growing: (y: string) => `Konklúzió: a lista gyorsabban nő, mint ahogy fogy. Ha ma abbahagynád a mentést, ${y} év alatt érnél a végére.`,
+  s_watchlist_years: (y: string) => `Konklúzió: ha ma abbahagynád a mentést, idei tempóddal ${y} év alatt érnél a végére.`,
+  s_watchlist_soon: "Konklúzió: idei tempóddal egy éven belül kiürülne. Elméletben.",
+  s_watchlist_note: "Az export nem mutatja, melyik megnézett film jött a listáról – ezt a Letterboxd nem tárolja.",
+  s_persona_kicker: "Az alteregód",
+  s_poster_kicker: "Most a mozikban",
+  persona_name: (genre: string | null, role: RoleKey) => {
+    const ep = (genre && EPITHET_HU[genre]) || "Mindenevő";
+    return `${cap(huArticle(ep))} ${ep} ${ROLE_HU[role]}`;
+  },
+  persona_levels: ["Alkalmi néző", "Rendszeres mozijáró", "Cinefil", "Fesztiválakkreditált", "Élő filmarchívum"],
+  persona_level: (l: number) => `Cinefil-szint: ${l}/5`,
+  persona_why: (n: number, avg: string | null, reviews: number, genre: string | null) =>
+    `${n} film${avg ? `, ${avg}★ átlag` : ""}, ${reviews} kritika${genre ? `, ${genre} az élen` : ""}.`,
+  persona_power: (k: "marathon" | "streak" | "reviews" | "hours", n: number) =>
+    "Különleges képesség: " +
+    { marathon: `${n} film egyetlen nap alatt.`, streak: `${n} nap egymás után film, szünet nélkül.`, reviews: `${n} kritika – a stáblista után is van mondanivalód.`, hours: `${n} óra a sötétben, panasz nélkül.` }[k],
+  persona_tagline: (genre: string | null) => (genre && TAGLINE_HU[genre]) || "Minden műfajban otthon.",
+  poster_presents: (u: string) => `@${u} bemutatja`,
+  poster_starring: "Főszerepben",
+  poster_directed: "Rendezte",
+  poster_guest: "Vendégszereplő",
+  poster_release: (y: number) => `Csak a kanapén · ${y}`,
+  poster_billing: (n: number, h: number) => `${n} FILM · ${h} ÓRA`,
   s_habits_kicker: "Apró szokások",
   s_habits_liked: "szív",
   s_habits_rewatch: "újranézés",
   s_habits_reviews: "kritika",
-  s_persona_kicker: "Filmes személyiséged",
   s_summary_kicker: "Az éved filmekben",
   s_sum_films: "film",
   s_sum_hours: "óra",
   s_sum_avg: "átlag",
   s_sum_genre: "Top műfaj",
   s_sum_director: "Top rendező",
-  personas: {
-    marathoner: ["A Maratonista", "Nálad a „még egy film” nem kérdés, hanem napirendi pont."],
-    timeTraveler: ["Az Időutazó", "Az új megjelenések megvárnak. Te addig a filmtörténetben laksz."],
-    globetrotter: ["A Világjáró", "A felirat nálad nem akadály, hanem útlevél."],
-    critic: ["A Szigorú Kritikus", "Nálad a csillagot ki kell érdemelni. A legtöbb film nem érdemli ki."],
-    enthusiast: ["A Lelkes Néző", "Minden filmben találsz valamit, amiért megérte. Néha csak a zenét."],
-    comfort: ["A Visszatérő", "Tudod, hogyan végződik. Pont ezért nézed."],
-    fresh: ["A Premierfaló", "Ha kijött, láttad. Neked már nem lehet spoilerezni."],
-    loyal: ["A Műfajhű", "Tudod, mit szeretsz. A naplód is tudja."],
-    omnivore: ["A Mindenevő", "Műfaj, korszak, ország – nálad minden befér a programba."],
-  } satisfies Record<PersonaKey, [string, string]>,
+  s_sum_top4: (y: number) => `${y} top 4`,
 };
-
 type Dict = typeof hu;
-
 const en: Dict = {
   appTitle: "A Year in Movies",
   tagline: "Your year in film, Wrapped-style — built from your Letterboxd diary.",
@@ -213,6 +302,7 @@ const en: Dict = {
   share: "Share",
   exporting: (p) => `Rendering video… ${p}%`,
   recording: (p) => `Recording in real time… ${p}%`,
+  gestures: "Tap: pause / play · Swipe left or right: change slide · Keyboard: ← → and space",
   pause: "Pause",
   play: "Play",
   months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
@@ -260,31 +350,11 @@ const en: Dict = {
   s_repeat_total: (n) => `${n}× all time`,
   s_repeat_rewatch: "rewatch",
   s_top_kicker: (y) => `The best of ${y} — by you`,
-  s_top_sub: (n, y) => `You saw ${n} films released in ${y}. These ten stayed.`,
+  s_top_sub: (n, y) => `You saw ${n} films released in ${y}. These stayed.`,
   s_genres_kicker: "Your genres",
   s_genres_top: "Number one:",
   s_crew_kicker: "Cast and crew",
   s_crew_title: "If you'd shot a film this year, you'd already have a crew.",
-  s_crew_both: (d, x, a, y) =>
-    `${d} was the steadiest presence in your diary (${x} films), and on screen it was ${a} (${y} times). Time to start on the screenplay.`,
-  s_crew_dir: (d, x) => `${d} was the steadiest presence in your diary (${x} films). Casting is still open.`,
-  s_crew_actor: (a, y) => `On screen, ${a} showed up the most (${y} times). The director's chair is still empty.`,
-  s_crew_director_label: "Director",
-  s_crew_actor_label: "On screen",
-  s_crew_films: (n) => `${n} films`,
-  s_age_kicker: "Film age",
-  s_age_title: (decade) => `Your ID says you live today. Your diary says the ${decade}s.`,
-  s_age_old: (age) =>
-    `Based on what you watched, your film age is ${age} years. This year you trusted the old classics (or the VHS era) more than this year's releases.`,
-  s_age_mid: (age) =>
-    `Based on what you watched, your film age is ${age} years. You don't chase every premiere, but you haven't moved into the past either.`,
-  s_age_fresh_title: "Fresh out of the oven.",
-  s_age_fresh: (p) => `${p}% of your films came out this year — you really were at every premiere.`,
-  s_age_unit: "yrs",
-  s_age_label: "film age",
-  s_world_kicker: "You travelled the world",
-  s_world_countries: "countries",
-  s_world_languages: "languages",
   s_ratings_kicker: "Strictness index",
   s_ratings_avg: "average rating",
   s_ratings_low_title: "To you, four stars is basically an Oscar.",
@@ -301,53 +371,103 @@ const en: Dict = {
       ? `A ${avg}-star average. ${five} fives, ${half} half-stars — you use both ends of the scale, just carefully.`
       : `A ${avg}-star average, ${five} fives. No half-stars this year — even the worst got a little goodwill.`,
   s_ratings_none: "No star ratings this year. The mysterious viewer.",
-  s_fav_kicker: "Your best of the year",
   s_wolves_kicker: "Double feature",
   s_wolves_title: "There are two wolves inside you.",
   s_wolves_body: (art, light) =>
     `One of them analyses three-hour black-and-white dramas (${art}). The other hearts ${light} without a second thought. That's how it should be.`,
   s_review_kicker: "You wrote it down",
   s_review_by: (u, f) => `— @${u} on ${f}`,
-  s_review_stats: (n, w) => `${n} reviews · ${w} words this year`,
   s_watchlist_kicker: "Watch later",
   s_watchlist_title: "Your watchlist has a life of its own.",
-  s_watchlist_added: (x) =>
-    `This year you saved at least ${x} films with a quiet “I'll watch it this weekend”. They're still waiting their turn — patiently, in a parallel universe.`,
-  s_watchlist_none: (n) =>
-    `${n} films are waiting on an “I'll get to it this weekend”. You added none this year — that's self-knowledge, of a kind.`,
-  s_watchlist_big_added: "saved this year, still waiting",
-  s_watchlist_big_total: "films on the list",
-  s_watchlist_pace: (y) => `At this year's pace you'd finish in ${y} years.`,
-  s_watchlist_pace_m: (m) => `At this year's pace you'd finish in ${m} months.`,
   s_watchlist_oldest: (t, d) => `Waiting the longest: ${t} — on the list since ${d}.`,
   quote: (q) => `“${q}”`,
+  genres: {} as Record<string, string>,
+  genre: (g: string) => g,
+  country: (c: string) => c,
+  language: (l: string) => l,
+  s_fav_kicker: "Your best ratings this year",
+  s_fav_sub: "Older films, by stars. Ties go alphabetical.",
+  s_crew_title_full: "If you'd shot a film this year, you'd already have a crew.",
+  s_crew_title_one: "This year, they were your favourite filmmaker.",
+  s_role_director: "Director",
+  s_role_writer: "Screenplay",
+  s_role_dop: "Cinematography",
+  s_role_cast: "Cast",
+  s_role_actor: "On screen",
+  s_crew_views: (n) => `${n} viewings`,
+  s_crew_why: (views, films, avg) => `Why first? ${views} viewings, ${films} different films${avg ? `, and an average of ${avg} stars from you` : ""}.`,
+  s_crew_outro: "Time to start on the screenplay.",
+  s_crew_also_actor: (a, n) => `On screen, ${a} showed up the most: ${n} times.`,
+  s_age_kicker: "Time machine",
+  s_age_now: (y) => `It's ${y}.`,
+  s_age_past: (d) => `And yet this year you preferred the ${d}s.`,
+  s_age_present: "And at the movies, you live in the present too.",
+  s_age_decade: (d) => `the ${d}s`,
+  s_age_past_body: (p, oldest, y, ago) => `${p}% of your films came from that decade. The oldest you saw: ${oldest} (${y}) – from ${ago} years ago.`,
+  s_age_present_body: (p, q, oldest, y) =>
+    `${p}% of your films came out this year, ${q}% in the last five.${oldest ? ` You rarely looked back – the furthest was ${oldest} (${y}).` : ""}`,
+  s_world_kicker: "Passport",
+  s_world_title: (n) => `${n} countries stamped your passport this year.`,
+  s_world_body: (top, n, langs, other, otherN, nonEn) =>
+    [
+      `Longest stay: ${top} (${n} films).`,
+      langs >= 2 ? `Films spoke to you in ${langs} languages${other ? `; after English, ${other} came up most (${otherN} films)` : ""}.` : "",
+      nonEn != null && nonEn > 0 ? `${nonEn}% of your films weren't in English. Subtitles don't scare you.` : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  s_world_stamp_unit: (n) => `${n} FILMS`,
+  s_passport: "PASSPORT",
+  s_review_masthead: "THE DAILY REVIEW",
+  s_review_dateline: (d, y) => `${d} · Vol. ${y - 2010} · Price: one cinema ticket`,
+  s_review_byline: (u) => `By @${u}`,
+  s_review_long_title: "You didn't hold back on characters this year.",
+  s_review_long_sub: (c) => `${c} characters typed into film reviews.`,
+  s_review_cont: "…continued on page 12",
+  s_review_n: "reviews",
+  s_review_words: "words",
+  s_review_chars: "characters",
+  s_watchlist_total: "films on the list",
+  s_watchlist_new: "saved this year, still waiting",
+  s_watchlist_first: "films you saw for the first time",
+  s_watchlist_body: (total, added, first) =>
+    added
+      ? `${total} films are waiting on the list. At least ${added} were added this year, while you saw ${first} films for the first time ever.`
+      : `${total} films are waiting on the list. None of this year's saves is still waiting – meanwhile you saw ${first} films for the first time ever.`,
+  s_watchlist_growing: (y) => `Conclusion: the list grows faster than it shrinks. If you stopped saving today, you'd finish in ${y} years.`,
+  s_watchlist_years: (y) => `Conclusion: if you stopped saving today, at this year's pace you'd finish in ${y} years.`,
+  s_watchlist_soon: "Conclusion: at this year's pace it would be empty within a year. In theory.",
+  s_watchlist_note: "The export doesn't show which watched films came off the list – Letterboxd doesn't keep that.",
+  s_persona_kicker: "Your alter ego",
+  s_poster_kicker: "Now showing",
+  persona_name: (genre, role) => `The ${(genre && EPITHET_EN[genre]) || "Omnivorous"} ${ROLE_EN[role]}`,
+  persona_levels: ["Casual viewer", "Regular", "Cinephile", "Festival-accredited", "Living film archive"],
+  persona_level: (l) => `Cinephile level: ${l}/5`,
+  persona_why: (n, avg, reviews, genre) => `${n} films${avg ? `, ${avg}★ average` : ""}, ${reviews} reviews${genre ? `, ${genre.toLowerCase()} on top` : ""}.`,
+  persona_power: (k, n) =>
+    "Special ability: " +
+    { marathon: `${n} films in a single day.`, streak: `${n} days in a row with a film.`, reviews: `${n} reviews – you still have things to say after the credits.`, hours: `${n} hours in the dark, no complaints.` }[k],
+  persona_tagline: (genre) => (genre && TAGLINE_EN[genre]) || "At home in every genre.",
+  poster_presents: (u) => `@${u} presents`,
+  poster_starring: "Starring",
+  poster_directed: "Directed by",
+  poster_guest: "Special guest",
+  poster_release: (y) => `Only on your couch · ${y}`,
+  poster_billing: (n, h) => `${n} FILMS · ${h} HOURS`,
   s_habits_kicker: "Little habits",
   s_habits_liked: "likes",
   s_habits_rewatch: "rewatches",
   s_habits_reviews: "reviews",
-  s_persona_kicker: "Your movie personality",
   s_summary_kicker: "Year in movies",
   s_sum_films: "films",
   s_sum_hours: "hours",
   s_sum_avg: "average",
   s_sum_genre: "Top genre",
   s_sum_director: "Top director",
-  personas: {
-    marathoner: ["The Marathoner", "For you, “one more film” isn't a question. It's an agenda item."],
-    timeTraveler: ["The Time Traveller", "New releases can wait. Meanwhile you live in film history."],
-    globetrotter: ["The Globetrotter", "Subtitles aren't an obstacle for you. They're a passport."],
-    critic: ["The Tough Critic", "Stars have to be earned. Most films don't."],
-    enthusiast: ["The Enthusiast", "You find something worth it in every film. Sometimes it's just the score."],
-    comfort: ["The Comfort Watcher", "You know how it ends. That's exactly why you watch it."],
-    fresh: ["The Premiere Hunter", "If it's out, you've seen it. Nobody can spoil anything for you."],
-    loyal: ["The Genre Loyalist", "You know what you like. So does your diary."],
-    omnivore: ["The Omnivore", "Genre, era, country — it all fits on your schedule."],
-  },
+  s_sum_top4: (y) => `Top 4 of ${y}`,
 };
-
 export let lang: Lang = (localStorageGet("lang") as Lang) ?? (navigator.language?.startsWith("hu") ? "hu" : "en");
 export let t: Dict = lang === "hu" ? hu : en;
-
 export function setLang(l: Lang) {
   lang = l;
   t = l === "hu" ? hu : en;
@@ -355,7 +475,6 @@ export function setLang(l: Lang) {
     localStorage.setItem("lang", l);
   } catch {}
 }
-
 function localStorageGet(k: string): string | null {
   try {
     return localStorage.getItem(k);
@@ -363,7 +482,6 @@ function localStorageGet(k: string): string | null {
     return null;
   }
 }
-
 export function fmtNum(n: number, digits = 0): string {
   return n.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }

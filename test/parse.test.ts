@@ -68,6 +68,7 @@ describe("parseFilmPage", () => {
   <h1 class="headline-1 primaryname"><span class="name">Parasite</span></h1>
   <span class="releasedate"><a href="/films/year/2019/">2019</a></span>
   <div id="tab-panel-cast"><a class="text-slug tooltip" href="/actor/song-kang-ho/">Song Kang-ho</a><a class="text-slug tooltip" href="/actor/lee-sun-kyun/">Lee Sun-kyun</a></div>
+  <div id="tab-panel-crew"><a href="/director/bong-joon-ho/">Bong Joon Ho</a><a href="/writer/bong-joon-ho/">Bong Joon Ho</a><a href="/writer/han-jin-won/">Han Jin-won</a><a href="/cinematography/hong-kyung-pyo/">Hong Kyung-pyo</a><a href="/editor/yang-jin-mo/">Yang Jin-mo</a></div>
   <div id="tab-panel-details"><a href="/films/country/south-korea/">South Korea</a><a href="/films/language/korean/">Korean</a><a href="/films/language/english/">English</a><a href="/studio/barunson/">Barunson</a></div>
   <div id="tab-panel-genres"><a href="/films/genre/thriller/">Thriller</a><a href="/films/genre/comedy/">Comedy</a><a href="/films/genre/drama/">Drama</a><a href="/films/theme/x/">Theme</a></div>
   <p class="text-link text-footer">133&nbsp;mins &nbsp; More at IMDb</p>
@@ -83,12 +84,23 @@ describe("parseFilmPage", () => {
       backdrop: null,
       directors: ["Bong Joon Ho"],
       cast: ["Song Kang-ho", "Lee Sun-kyun"],
+      writers: ["Bong Joon Ho", "Han Jin-won"],
+      dop: ["Hong Kyung-pyo"],
       genres: ["Thriller", "Comedy", "Drama"],
       countries: ["South Korea"],
       languages: ["Korean", "English"],
       avgRating: 4.55,
       ratingCount: 4100000,
     });
+  });
+
+  it("finds languages and crew in other link forms", () => {
+    const alt = html
+      .replace(/\/films\/language\//g, "https://letterboxd.com/language/")
+      .replace('id="tab-panel-details"', 'id="something-else"');
+    const f = parseFilmPage(alt, "parasite-2019")!;
+    expect(f.languages).toEqual(["Korean", "English"]);
+    expect(f.countries).toEqual(["South Korea"]);
   });
 
   it("rejects non-film pages", () => {

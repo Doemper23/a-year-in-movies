@@ -24,7 +24,7 @@ async function lbHtml(path: string): Promise<string> {
 }
 
 // ---- film metadata cache (per browser, optional) ----
-const CACHE_KEY = "aym-films-v1";
+const CACHE_KEY = "aym-films-v2";
 function readCache(): Record<string, FilmMeta> {
   try {
     return JSON.parse(localStorage.getItem(CACHE_KEY) ?? "{}");

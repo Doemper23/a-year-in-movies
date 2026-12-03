@@ -43,14 +43,11 @@
       <div class="stage">
         <div class="bars" id="bars"></div>
         <canvas id="canvas" width="1080" height="1920" aria-label="Animated year in movies story"></canvas>
+        <div id="pausedBadge" class="paused-badge" hidden aria-hidden="true">❚❚</div>
       </div>
       <aside class="controls">
         <button id="back" class="ghost" data-t="back"></button>
-        <div class="nav">
-          <button id="prev" aria-label="Previous">‹</button>
-          <button id="pause" aria-label="Pause">❚❚</button>
-          <button id="next" aria-label="Next">›</button>
-        </div>
+        <p class="hint" data-t="gestures"></p>
         <button id="png" data-t="exportPng"></button>
         <button id="zip" data-t="exportZip"></button>
         <button id="video" class="primary" data-t="exportVideo"></button>

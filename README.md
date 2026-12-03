@@ -31,20 +31,24 @@ Responses are cached on Netlify's CDN (film pages and images for 30 days, a past
 Film data is also cached in the browser's `localStorage`.
 
 ### Stats on the slides
-Order: intro · film count (as a share of the year's evenings) · **opening scene** (the first logged film on a
-clapperboard) · **peak season** (busiest month, favourite weekday, total hours) · rhythm (streak, busiest day,
-longest break) · **on repeat** (rewatch views, the most-watched comfort films on VHS tapes) · top 10 of the year's
-releases · genres · **cast and crew** (top director and top actor) · **film age** (current year minus the median
-release year, decade bars; a "fresh" variant when at least half the films came out this year) · countries ·
-**strictness index** (copy depends on the average: below 3.0, 3.0–4.0, above 4.0) · favourites · **two wolves**
-(the best-rated drama/documentary vs. the lowest-regarded liked genre film) · review billboard · **watchlist** ·
-habits · movie personality · summary card.
+Order: intro · film count · **opening scene** · **peak season** · rhythm · **on repeat** (up to five comfort films
+on VHS tapes) · **best ratings among older films** (stars, then title A–Z) · **top 10 of the year's releases**
+(features only: runtime of at least 70 minutes, so episodes and specials stay out) · genres (translated) ·
+**cast and crew** (director, writer, cinematographer and at least three actors seen more than once, counted per
+viewing; the #1 gets a card explaining why. If that isn't possible: "your favourite filmmaker" with one person) ·
+**time machine** (the current year against the decade you actually watched) · **passport** (country stamps,
+languages) · strictness index · two wolves · **review on a newspaper front page** (if every review is very long:
+the number of characters typed) · **watchlist** (total, saved this year, first-time watches, verdict) ·
+habits · **alter ego** (cinephile level 1–5 from count and depth, name from top genre plus a role from ratings,
+reviews and habits, a special ability) · **the alter ego's movie poster** · summary card with the year's top 4.
+
+Playback: tap to pause/play, swipe left/right (or arrow keys) to change slide. Slides stay up long enough to read.
 
 Copy style: dry, no exclamation marks, numbers over adjectives.
 
-Limits: the export has no like counts, so the billboard picks the most quotable review, not the most popular.
-`watchlist.csv` only holds films still waiting, so "how many of this year's saves were actually watched" cannot be
-computed; the slide shows the saves still waiting from this year (or the full list).
+Limits: the export has no like counts, so the review is the most quotable one, not the most popular.
+`watchlist.csv` only holds films still waiting, so "how many watchlist films you watched" cannot be computed;
+the slide shows first-time watches next to it and says so.
 
 ### Rendering and export
 Each slide is a pure function `draw(ctx, t)` on a 1080×1920 canvas. Playback and export therefore produce identical frames:

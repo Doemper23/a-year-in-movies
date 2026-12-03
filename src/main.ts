@@ -131,7 +131,7 @@ function show(w: Wrapped) {
   story.hidden = false;
   player = new Player($<HTMLCanvasElement>("canvas"), $("bars"), slides);
   player.onChange = (i) => {
-    $("pause").textContent = player!.paused ? "▶" : "❚❚";
+    $("pausedBadge").hidden = !player!.paused;
     $("shuffle").hidden = !slides[i].shuffle;
   };
   player.onChange(0);
@@ -152,14 +152,11 @@ window.addEventListener("popstate", () => {
   if (!story.hidden) back();
 });
 
-$("prev").addEventListener("click", () => player?.prev());
 $("shuffle").addEventListener("click", () => {
   if (!player) return;
   slides[player.index].shuffle?.();
   player.go(player.index); // replay the slide with the new pick
 });
-$("next").addEventListener("click", () => player?.next());
-$("pause").addEventListener("click", () => player?.toggle());
 
 const fileBase = () => `year-in-movies-${current!.profile.username}-${current!.year}`;
 

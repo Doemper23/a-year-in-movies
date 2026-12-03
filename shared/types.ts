@@ -53,6 +53,10 @@ export interface FilmMeta {
   backdrop: string | null;
   directors: string[];
   cast: string[];
+  /** Screenwriters (crew tab). */
+  writers?: string[];
+  /** Cinematographers (crew tab). */
+  dop?: string[];
   genres: string[];
   countries: string[];
   languages: string[];

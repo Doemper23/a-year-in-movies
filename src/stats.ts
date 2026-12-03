@@ -11,16 +11,17 @@ export interface Ranked {
   films: Watch[];
 }
 
-export type PersonaKey =
-  | "marathoner"
-  | "timeTraveler"
-  | "globetrotter"
-  | "critic"
-  | "enthusiast"
-  | "comfort"
-  | "fresh"
-  | "loyal"
-  | "omnivore";
+export type RoleKey = "critic" | "chronicler" | "fan" | "juror" | "returner" | "explorer" | "regular";
+
+/** Alter ego: cinephile level (1–5) + top genre flavour + a role from ratings, reviews and habits. */
+export interface Persona {
+  level: number;
+  /** Letterboxd genre name of the top genre (English), or null. */
+  genre: string | null;
+  role: RoleKey;
+  /** The stat that earns the "special ability" line. */
+  power: { kind: "marathon" | "streak" | "reviews" | "hours"; n: number };
+}
 
 export interface Repeat {
   watch: Watch;
@@ -32,6 +33,8 @@ export interface Repeat {
 
 /** Assumed runtime when film details are missing (a typical feature runs ~1h50). */
 export const AVG_RUNTIME = 110;
+/** Shortest runtime that counts as a feature film for the top 10. */
+export const MIN_FEATURE = 70;
 
 export interface Wrapped {
   year: number;
@@ -74,7 +77,10 @@ export interface Wrapped {
   first: Watch;
   last: Watch;
   genres: Ranked[];
+  /** Counted per viewing (rewatches included). */
   directors: Ranked[];
+  writers: Ranked[];
+  dops: Ranked[];
   actors: Ranked[];
   countries: Ranked[];
   languages: Ranked[];
@@ -92,7 +98,17 @@ export interface Wrapped {
   liked: number;
   rewatches: number;
   reviews: number;
-  persona: PersonaKey;
+  persona: Persona;
+  /** Characters typed in this year's reviews. */
+  reviewChars: number;
+  /** Distinct films seen for the first time this year. */
+  firstWatches: number;
+  /** Share of watches from the favourite decade, and from the last five years. */
+  favDecadeShare: number;
+  recentShare: number;
+  /** Share of films (with language data) not primarily in English. */
+  nonEnglish: number;
+  languageCoverage: number;
 }
 
 const DAY = 86400000;
@@ -224,16 +240,12 @@ export function computeWrapped(
   for (const w of ratedW) ratingHist[Math.round(w.rating! * 2) - 1]++;
   const avgRating = ratedW.length ? ratedW.reduce((s, w) => s + w.rating!, 0) / ratedW.length : null;
 
+  // Best ratings of the year among older releases (this year's releases get their own top 10).
   const favorites = dedupeFilms(
-    [...watches].sort(
-      (a, b) =>
-        (b.rating ?? 0) - (a.rating ?? 0) ||
-        Number(b.liked) - Number(a.liked) ||
-        (b.film?.avgRating ?? 0) - (a.film?.avgRating ?? 0),
-    ),
-  )
-    .filter((w) => w.rating != null || w.liked)
-    .slice(0, 9);
+    watches
+      .filter((w) => w.rating != null && (w.film?.year ?? w.year ?? 0) < year)
+      .sort((a, b) => b.rating! - a.rating! || (a.film?.title ?? a.title).localeCompare(b.film?.title ?? b.title, undefined, { sensitivity: "base" })),
+  ).slice(0, 9);
 
   // Opinions vs the community average (needs a rating and enough votes to mean something).
   const comparable = ratedW.filter((w) => w.film?.avgRating && (w.film.ratingCount ?? 0) >= 500);
@@ -251,7 +263,9 @@ export function computeWrapped(
 
   const genres = rank(withMeta, (w) => w.film!.genres);
   const directors = rank(withMeta, (w) => w.film!.directors);
-  const actors = rank(withMeta, (w) => w.film!.cast.slice(0, 6));
+  const writers = rank(withMeta, (w) => w.film!.writers ?? []);
+  const dops = rank(withMeta, (w) => w.film!.dop ?? []);
+  const actors = rank(withMeta, (w) => w.film!.cast.slice(0, 8));
   const countries = rank(withMeta, (w) => w.film!.countries.slice(0, 1), 50);
   const languages = rank(withMeta, (w) => w.film!.languages.slice(0, 1), 50);
 
@@ -274,7 +288,8 @@ export function computeWrapped(
   // This year's releases, your ranking.
   const yearTop = [...yearGroups.values()]
     .map((ws) => ws.reduce((best, w) => ((w.rating ?? -1) > (best.rating ?? -1) ? w : best)))
-    .filter((w) => (w.film?.year ?? w.year) === year && w.rating != null)
+    // Features only: short episodes and specials that Letterboxd lists as films stay out.
+    .filter((w) => (w.film?.year ?? w.year) === year && w.rating != null && (w.film?.runtime ?? w.runtime ?? 999) >= MIN_FEATURE)
     .sort(
       (a, b) =>
         b.rating! - a.rating! ||
@@ -336,27 +351,38 @@ export function computeWrapped(
     lightPool.sort((a, b) => lightScore(a) - lightScore(b))[0] ??
     null;
   const wolves = art && light && lightScore(light) < (art.rating ?? 5) ? { art, light } : null;
-  const ws = {
-    count: watches.length,
-    median: (() => {
-      const ys = withYear.map((w) => (w.film?.year ?? w.year)!).sort((a, b) => a - b);
-      return ys.length ? ys[Math.floor(ys.length / 2)] : year;
-    })(),
-  };
-  const nonEnglish = withMeta.length
-    ? withMeta.filter((w) => w.film!.languages[0] && w.film!.languages[0] !== "English").length / withMeta.length
-    : 0;
-  const topGenreShare = genres[0] && withMeta.length ? genres[0].count / withMeta.length : 0;
+  const withLang = withMeta.filter((w) => w.film!.languages.length);
+  const nonEnglish = withLang.length ? withLang.filter((w) => w.film!.languages[0] !== "English").length / withLang.length : 0;
 
-  let persona: PersonaKey = "omnivore";
-  if (ws.count >= 250) persona = "marathoner";
-  else if (ws.median <= year - 30) persona = "timeTraveler";
-  else if (nonEnglish >= 0.4 || countries.length >= 15) persona = "globetrotter";
-  else if (ratedW.length >= 10 && avgRating! <= 2.9) persona = "critic";
-  else if (ratedW.length >= 10 && avgRating! >= 4.0) persona = "enthusiast";
-  else if (rewatches / ws.count >= 0.25) persona = "comfort";
-  else if (freshShare >= 0.5) persona = "fresh";
-  else if (topGenreShare >= 0.45) persona = "loyal";
+  const reviewCount = Math.max(watches.filter((w) => w.reviewed).length, yearReviews.length);
+  const reviewShare = reviewCount / watches.length;
+  const rewatchShare = rewatchViews / watches.length;
+  let role: RoleKey = "regular";
+  if (reviewShare >= 0.3 && avgRating != null && avgRating < 3.2) role = "critic";
+  else if (reviewShare >= 0.3) role = "chronicler";
+  else if (ratedW.length >= 10 && avgRating! >= 3.9) role = "fan";
+  else if (ratedW.length >= 10 && avgRating! < 3) role = "juror";
+  else if (rewatchShare >= 0.25) role = "returner";
+  else if (nonEnglish >= 0.4 || countries.length >= 15) role = "explorer";
+  const n = watches.length;
+  let level = n < 30 ? 1 : n < 80 ? 2 : n < 150 ? 3 : n < 250 ? 4 : 5;
+  // Depth counts too: lots of reviews, subtitles or old films push you up a notch.
+  if (level < 5 && (reviewShare >= 0.3 || nonEnglish >= 0.35 || (filmAge ?? 0) >= 25)) level++;
+  const hours = Math.round(minutes / 60);
+  const power: Persona["power"] =
+    marathon.count >= 4
+      ? { kind: "marathon", n: marathon.count }
+      : streak.days >= 7
+        ? { kind: "streak", n: streak.days }
+        : reviewCount >= 20
+          ? { kind: "reviews", n: reviewCount }
+          : { kind: "hours", n: hours };
+  const persona: Persona = { level, genre: genres[0]?.name ?? null, role, power };
+
+  const firstWatches = [...yearGroups.entries()].filter(([k, ws]) => firstSeen.get(k)! >= `${year}-01-01` && !ws[0].rewatch).length;
+  const favDecadeShare = favDecade != null && withYear.length ? (decadeMap.get(favDecade) ?? 0) / withYear.length : 0;
+  const recentShare = withYear.length ? withYear.filter((w) => (w.film?.year ?? w.year)! >= year - 4).length / withYear.length : 0;
+  const reviewChars = yearReviews.reduce((c, r) => c + r.text.length, 0);
 
   return {
     year,
@@ -390,6 +416,8 @@ export function computeWrapped(
     last: watches[watches.length - 1],
     genres,
     directors,
+    writers,
+    dops,
     actors,
     countries,
     languages,
@@ -406,7 +434,13 @@ export function computeWrapped(
     hiddenGem,
     liked: watches.filter((w) => w.liked).length,
     rewatches,
-    reviews: Math.max(watches.filter((w) => w.reviewed).length, yearReviews.length),
+    reviews: reviewCount,
     persona,
+    reviewChars,
+    firstWatches,
+    favDecadeShare,
+    recentShare,
+    nonEnglish,
+    languageCoverage: withMeta.length ? withLang.length / withMeta.length : 0,
   };
 }

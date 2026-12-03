@@ -149,7 +149,13 @@ function uniq(xs: string[]): string[] {
 }
 
 function linksMatching(root: HTMLElement, re: RegExp, scope?: HTMLElement | null): string[] {
-  return (scope ?? root)
+  const found = linksIn(scope ?? root, re);
+  // A panel that exists but lacks the links (layout change) falls back to the whole page.
+  return found.length || !scope ? found : linksIn(root, re);
+}
+
+function linksIn(el: HTMLElement, re: RegExp): string[] {
+  return el
     .querySelectorAll("a")
     .filter((a) => re.test(a.getAttribute("href") ?? ""))
     .map((a) => decode(a.text));
@@ -195,6 +201,10 @@ export function parseFilmPage(html: string, slug: string): FilmMeta | null {
   let directors = uniq(ldPeople(ld?.director));
   if (!directors.length) directors = uniq(linksMatching(root, /^\/director\/[^/]+\/?$/, crewPanel));
 
+  // Path forms vary (/writer/x/, /films/writer/x/, absolute URLs), so match the segment anywhere.
+  const writers = uniq(linksMatching(root, /\/(writer|screenplay|original-writer)\/[^/]+\/?$/, crewPanel)).slice(0, 4);
+  const dop = uniq(linksMatching(root, /\/(cinematography|director-of-photography)\/[^/]+\/?$/, crewPanel)).slice(0, 3);
+
   const castPanel = root.querySelector("#tab-panel-cast, #tab-cast");
   let cast = uniq(
     (castPanel ?? root)
@@ -213,7 +223,7 @@ export function parseFilmPage(html: string, slug: string): FilmMeta | null {
   const detailsPanel = root.querySelector("#tab-panel-details, #tab-details");
   let countries = uniq(linksMatching(root, /^\/films\/country\/[^/]+\/?$/, detailsPanel));
   if (!countries.length) countries = uniq(ldPeople(ld?.countryOfOrigin));
-  const languages = uniq(linksMatching(root, /^\/films\/language\/[^/]+\/?$/, detailsPanel));
+  const languages = uniq(linksMatching(root, /\/language\/[^/?#]+\/?(?:[?#].*)?$/, detailsPanel));
 
   const avgMeta = root.querySelector('meta[name="twitter:data2"]')?.getAttribute("content") ?? "";
   const avgRating =
@@ -229,6 +239,8 @@ export function parseFilmPage(html: string, slug: string): FilmMeta | null {
     backdrop,
     directors,
     cast,
+    writers,
+    dop,
     genres,
     countries,
     languages,
