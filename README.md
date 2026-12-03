@@ -31,12 +31,20 @@ Responses are cached on Netlify's CDN (film pages and images for 30 days, a past
 Film data is also cached in the browser's `localStorage`.
 
 ### Stats on the slides
-Film count and hours (with popcorn and working-day equivalents), first and last film, months, weekday,
-longest streak, busiest single day, longest break, **rewatches on VHS tapes** (views this year and all time),
-**top 10 of the year's releases** as a countdown, genres, directors, actors, decades and the oldest film,
-countries and languages, rating distribution, favourites, **a review on a billboard** (the most quotable
-one by length and strength of opinion, with an "Another review" button), an unpopular opinion against the community
-average, a hidden gem, **watchlist** pace, likes, rewatches, reviews, a movie personality, and a summary card.
+Order: intro · film count (as a share of the year's evenings) · **opening scene** (the first logged film on a
+clapperboard) · **peak season** (busiest month, favourite weekday, total hours) · rhythm (streak, busiest day,
+longest break) · **on repeat** (rewatch views, the most-watched comfort films on VHS tapes) · top 10 of the year's
+releases · genres · **cast and crew** (top director and top actor) · **film age** (current year minus the median
+release year, decade bars; a "fresh" variant when at least half the films came out this year) · countries ·
+**strictness index** (copy depends on the average: below 3.0, 3.0–4.0, above 4.0) · favourites · **two wolves**
+(the best-rated drama/documentary vs. the lowest-regarded liked genre film) · review billboard · **watchlist** ·
+habits · movie personality · summary card.
+
+Copy style: dry, no exclamation marks, numbers over adjectives.
+
+Limits: the export has no like counts, so the billboard picks the most quotable review, not the most popular.
+`watchlist.csv` only holds films still waiting, so "how many of this year's saves were actually watched" cannot be
+computed; the slide shows the saves still waiting from this year (or the full list).
 
 ### Rendering and export
 Each slide is a pure function `draw(ctx, t)` on a 1080×1920 canvas. Playback and export therefore produce identical frames:

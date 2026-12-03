@@ -59,7 +59,18 @@ export interface Wrapped {
   /** Reviews written for films watched in the year, best billboard candidates first. */
   reviewPicks: ReviewItem[];
   reviewWords: number;
-  watchlist: { count: number; oldest: WatchlistItem | null; yearsToFinish: number } | null;
+  watchlist: { count: number; addedThisYear: number; oldest: WatchlistItem | null; yearsToFinish: number } | null;
+  /** Viewings this year of a film already seen before (rewatch flag or an earlier diary entry). */
+  rewatchViews: number;
+  /** Wrapped year minus the median release year of what you watched. */
+  filmAge: number | null;
+  /** Decade with the most watches. */
+  favDecade: number | null;
+  /** Share of watches released in the wrapped year itself. */
+  thisYearShare: number;
+  halfStars: number;
+  /** The two wolves: a top-rated serious film and a liked guilty pleasure. */
+  wolves: { art: Watch; light: Watch } | null;
   first: Watch;
   last: Watch;
   genres: Ranked[];
@@ -281,8 +292,50 @@ export function computeWrapped(
   if (extras?.watchlist) {
     const wl = extras.watchlist;
     const oldest = wl.filter((x) => x.added).sort((a, b) => a.added.localeCompare(b.added))[0] ?? null;
-    watchlist = { count: wl.length, oldest, yearsToFinish: wl.length / watches.length };
+    watchlist = {
+      count: wl.length,
+      addedThisYear: wl.filter((x) => x.added.startsWith(String(year))).length,
+      oldest,
+      yearsToFinish: wl.length / watches.length,
+    };
   }
+
+  // A viewing counts as a rewatch if flagged, or if the same film appears earlier in the diary.
+  const firstSeen = new Map<string, string>();
+  for (const e of entries) {
+    const k = filmKey(e);
+    if (!firstSeen.has(k) || e.date < firstSeen.get(k)!) firstSeen.set(k, e.date);
+  }
+  const seenOnce = new Set<string>();
+  let rewatchViews = 0;
+  for (const w of watches) {
+    const k = filmKey(w);
+    if (w.rewatch || firstSeen.get(k)! < w.date || seenOnce.has(k)) rewatchViews++;
+    seenOnce.add(k);
+  }
+
+  const releaseYears = withYear.map((w) => (w.film?.year ?? w.year)!).sort((a, b) => a - b);
+  const filmAge = releaseYears.length ? year - releaseYears[Math.floor(releaseYears.length / 2)] : null;
+  const favDecade = decades.length ? decades.reduce((a, b) => (b.count > a.count ? b : a)).decade : null;
+  const thisYearShare = withYear.length ? withYear.filter((w) => (w.film?.year ?? w.year) === year).length / withYear.length : 0;
+
+  // Two wolves: the best-rated serious film vs. a liked film that the crowd (or you) rated low.
+  const SERIOUS = /drama|documentary|history|war/i;
+  const LIGHT = /comedy|action|horror|animation|family|romance|adventure|fantasy/i;
+  const uniqueW = dedupeFilms([...watches].reverse());
+  const art =
+    uniqueW
+      .filter((w) => w.rating != null && w.rating >= 4 && (!w.film || w.film.genres.some((g) => SERIOUS.test(g))))
+      .sort((a, b) => b.rating! - a.rating! || (b.film?.runtime ?? 0) - (a.film?.runtime ?? 0))[0] ?? null;
+  const lightPool = uniqueW.filter((w) => w.liked && w !== art && w.slug !== art?.slug);
+  const lightScore = (w: Watch) => w.film?.avgRating ?? w.rating ?? 5;
+  const light =
+    lightPool
+      .filter((w) => !w.film || w.film.genres.some((g) => LIGHT.test(g)))
+      .sort((a, b) => lightScore(a) - lightScore(b))[0] ??
+    lightPool.sort((a, b) => lightScore(a) - lightScore(b))[0] ??
+    null;
+  const wolves = art && light && lightScore(light) < (art.rating ?? 5) ? { art, light } : null;
   const ws = {
     count: watches.length,
     median: (() => {
@@ -327,6 +380,12 @@ export function computeWrapped(
     reviewPicks,
     reviewWords,
     watchlist,
+    rewatchViews,
+    filmAge,
+    favDecade,
+    thisYearShare,
+    halfStars: ratingHist[0],
+    wolves,
     first: watches[0],
     last: watches[watches.length - 1],
     genres,

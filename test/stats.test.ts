@@ -91,7 +91,7 @@ describe("computeWrapped", () => {
     });
     expect(w4.reviewPicks.map((r) => r.title)).toEqual(["b", "a"]);
     expect(w4.reviewWords).toBe(1 + 11);
-    expect(w4.watchlist).toEqual({ count: 2, oldest: { added: "2021-01-01", title: "Old one", year: 1990 }, yearsToFinish: 2 / 5 });
+    expect(w4.watchlist).toEqual({ count: 2, addedThisYear: 0, oldest: { added: "2021-01-01", title: "Old one", year: 1990 }, yearsToFinish: 2 / 5 });
   });
   it("throws without entries for the year", () => {
     expect(() => computeWrapped(2024, profile, entries, films)).toThrow("NO_ENTRIES");
@@ -121,5 +121,19 @@ describe("CSV import", () => {
   });
   it("strips HTML from review text", () => {
     expect(cleanReview("<p>So <i>good</i>.</p><p>Really &amp; truly<br/>great</p>")).toBe("So good. Really & truly great");
+  });
+});
+
+import { huArticle, huDecade } from "../src/i18n";
+describe("hungarian helpers", () => {
+  it("picks a/az", () => {
+    expect(huArticle("Amélie")).toBe("az");
+    expect(huArticle("Tenet")).toBe("a");
+    expect(huArticle("1917")).toBe("az");
+    expect(huArticle("5x2")).toBe("az");
+  });
+  it("names decades", () => {
+    expect(huDecade(1990)).toBe("az 1990-es");
+    expect(huDecade(2020)).toBe("a 2020-as");
   });
 });
